@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulasi TKA SD</title>
+  <style>
+    :root {
+      --bg: #FFFDF7;
+      --card: #FFFFFF;
+      --primary: #0284C7;
+      --primary-dark: #0369A1;
+      --mint: #DCFCE7;
+      --peach: #FFEDD5;
+      --sky: #E0F2FE;
+      --text: #1E293B;
+      --border: #CBD5E1;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+    }
+    .wadah {
+      max-width: 780px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 8px 24px rgba(2, 132, 199, 0.08);
+    }
+    .header {
+      background: var(--sky);
+      padding: 16px 20px;
+      border-radius: 14px;
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      background: var(--peach);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .soal-box {
+      background: #F8FAFC;
+      border: 1.5px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+    .opsi {
+      display: grid;
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .btn-opsi {
+      text-align: left;
+      padding: 14px 16px;
+      font-size: 16px;
+      border-radius: 12px;
+      border: 2px solid var(--border);
+      background: #FFFFFF;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .btn-opsi.aktif {
+      background: var(--mint);
+      border-color: #16A34A;
+    }
+    .navigasi {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .btn {
+      padding: 12px 20px;
+      font-size: 15px;
+      font-weight: 700;
+      border-radius: 12px;
+      border: none;
+      cursor: pointer;
+    }
+    .btn-utama {
+      background: var(--primary);
+      color: #FFFFFF;
+    }
+    .btn-utama:hover { background: var(--primary-dark); }
+    .btn-sekunder {
+      background: #E2E8F0;
+      color: var(--text);
+    }
+    .hasil {
+      background: var(--mint);
+      padding: 20px;
+      border-radius: 16px;
+      margin-top: 16px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="wadah">
+    <div class="header">
+      <div>
+        <h1 style="margin:0; font-size:22px;">Simulasi TKA</h1>
+        <small id="info-mapel">Paket Latihan Awal</small>
+      </div>
+      <div class="badge" id="penanda-nomor">Soal 1 / 2</div>
+    </div>
+
+    <div id="area-soal" class="soal-box"></div>
+
+    <div class="navigasi">
+      <button class="btn btn-sekunder" id="btn-prev" onclick="pindahSoal(-1)">Sebelumnya</button>
+      <div style="display:flex; gap:10px;">
+        <button class="btn btn-sekunder" id="btn-next" onclick="pindahSoal(1)">Berikutnya</button>
+        <button class="btn btn-utama" onclick="selesaiSimulasi()">Selesai</button>
+      </div>
+    </div>
+
+    <div id="area-hasil" class="hasil"></div>
+  </div>
+
+  <script>
+    const bankSoal = [
+      {
+        mapel: "Numerasi / Matematika",
+        pertanyaan: "Sebuah kue dipotong menjadi 4 bagian sama besar. Rani memakan 1 bagian. Pecahan yang menunjukkan bagian kue yang dimakan Rani adalah...",
+        pilihan: ["1/2", "1/4", "3/4", "4/1"],
+        jawaban: 1
+      },
+      {
+        mapel: "Literasi Membaca",
+        pertanyaan: "Kalimat utama biasanya memuat gagasan pokok yang menjadi dasar pengembangan sebuah...",
+        pilihan: ["Tanda baca", "Paragraf", "Judul buku", "Daftar isi"],
+        jawaban: 1
+      }
+    ];
+
+    let indeks = 0;
+    const jawabanSiswa = JSON.parse(localStorage.getItem("tka_jawaban_v1") || "{}");
+
+    function renderSoal() {
+      const item = bankSoal[indeks];
+      document.getElementById("info-mapel").textContent = item.mapel;
+      document.getElementById("penanda-nomor").textContent = `Soal ${indeks + 1} / ${bankSoal.length}`;
+
+      const opsiHtml = item.pilihan.map((teks, i) => {
+        const terpilih = jawabanSiswa[indeks] === i ? "aktif" : "";
+        const huruf = ["A", "B", "C", "D"][i];
+        return `<button class="btn-opsi ${terpilih}" onclick="pilihJawaban(${i})">${huruf}. ${teks}</button>`;
+      }).join("");
+
+      document.getElementById("area-soal").innerHTML = `
+        <p style="font-size:18px; font-weight:700; margin-top:0;">${item.pertanyaan}</p>
+        <div class="opsi">${opsiHtml}</div>
+      `;
+
+      document.getElementById("btn-prev").disabled = indeks === 0;
+      document.getElementById("btn-next").disabled = indeks === bankSoal.length - 1;
+    }
+
+    function pilihJawaban(i) {
+      jawabanSiswa[indeks] = i;
+      localStorage.setItem("tka_jawaban_v1", JSON.stringify(jawabanSiswa));
+      renderSoal();
+    }
+
+    function pindahSoal(arah) {
+      const target = indeks + arah;
+      if (target >= 0 && target < bankSoal.length) {
+        indeks = target;
+        renderSoal();
+      }
+    }
+
+    function selesaiSimulasi() {
+      let benar = 0;
+      bankSoal.forEach((item, i) => {
+        if (jawabanSiswa[i] === item.jawaban) benar++;
+      });
+      const nilai = Math.round((benar / bankSoal.length) * 100);
+      const box = document.getElementById("area-hasil");
+      box.style.display = "block";
+      box.innerHTML = `
+        <h2 style="margin-top:0;">Hasil Simulasi</h2>
+        <p>Jawaban benar: <strong>${benar}</strong> dari <strong>${bankSoal.length}</strong> soal</p>
+        <p>Skor sementara: <strong>${nilai}</strong></p>
+        <button class="btn btn-sekunder" onclick="ulangSimulasi()">Ulangi dari Awal</button>
+      `;
+    }
+
+    function ulangSimulasi() {
+      localStorage.removeItem("tka_jawaban_v1");
+      for (const k in jawabanSiswa) delete jawabanSiswa[k];
+      indeks = 0;
+      document.getElementById("area-hasil").style.display = "none";
+      renderSoal();
+    }
+
+    renderSoal();
+  </script>
+</body>
+</html>
