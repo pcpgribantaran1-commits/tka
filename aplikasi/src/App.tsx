@@ -5,8 +5,8 @@ function buatToken() {
   return Math.random().toString(36).substring(2, 8).toUpperCase()
 }
 
-const TANGGAL_BINDO_PAKET_1 = '2026-12-13'
-const TANGGAL_MTK_PAKET_1 = '2026-12-13'
+const TANGGAL_BINDO_PAKET_1 = '2026-12-14'
+const TANGGAL_MTK_PAKET_1 = '2026-12-15'
 const BATAS_PELANGGARAN_ANTI_CONTEK = 3
 
 function TeksTetap({
@@ -2209,6 +2209,7 @@ function App() {
   const [lihatInfo, setLihatInfo] = useState(false)
   const [ukuranFont, setUkuranFont] = useState(16)
 
+  const [isFullscreenAktif, setIsFullscreenAktif] = useState(false)
   const [jumlahPelanggaran, setJumlahPelanggaran] = useState(0)
   const [modalPeringatanPelanggaran, setModalPeringatanPelanggaran] = useState<string | null>(null)
   const lockPelanggaranRef = useRef(false)
@@ -2231,19 +2232,46 @@ function App() {
   const labelPesertaKanan = 'PESERTA TRY OUT TKA 1'
 
   const masukLayarPenuh = useCallback(() => {
+    const docAny = document as Document & {
+      webkitFullscreenElement?: Element | null
+    }
+    if (document.fullscreenElement || docAny.webkitFullscreenElement) {
+      setIsFullscreenAktif(true)
+      return
+    }
+
     const el = document.documentElement as HTMLElement & {
       webkitRequestFullscreen?: () => Promise<void> | void
     }
-    if (document.fullscreenElement) return
 
     if (el.requestFullscreen) {
-      el.requestFullscreen().catch(() => {})
+      el.requestFullscreen()
+        .then(() => setIsFullscreenAktif(true))
+        .catch(() => {})
     } else if (el.webkitRequestFullscreen) {
       try {
         el.webkitRequestFullscreen()
+        setIsFullscreenAktif(true)
       } catch {
         // abaikan jika ditolak browser
       }
+    }
+  }, [])
+
+  useEffect(() => {
+    const syncFullscreenStatus = () => {
+      const docAny = document as Document & {
+        webkitFullscreenElement?: Element | null
+      }
+      setIsFullscreenAktif(Boolean(document.fullscreenElement || docAny.webkitFullscreenElement))
+    }
+
+    syncFullscreenStatus()
+    document.addEventListener('fullscreenchange', syncFullscreenStatus)
+    document.addEventListener('webkitfullscreenchange', syncFullscreenStatus)
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFullscreenStatus)
+      document.removeEventListener('webkitfullscreenchange', syncFullscreenStatus)
     }
   }, [])
 
@@ -2421,13 +2449,19 @@ function App() {
     }
 
     const handleFullscreenChange = () => {
-      if (!document.fullscreenElement) {
+      const docAny = document as Document & {
+        webkitFullscreenElement?: Element | null
+      }
+      if (!document.fullscreenElement && !docAny.webkitFullscreenElement) {
         catatPelanggaran('keluar dari mode layar penuh (fullscreen)')
       }
     }
 
     const handleInteraksiLayarPenuh = () => {
-      if (!document.fullscreenElement) {
+      const docAny = document as Document & {
+        webkitFullscreenElement?: Element | null
+      }
+      if (!document.fullscreenElement && !docAny.webkitFullscreenElement) {
         masukLayarPenuh()
       }
     }
@@ -2449,6 +2483,7 @@ function App() {
     document.addEventListener('visibilitychange', handleVisibilityChange)
     window.addEventListener('blur', handleWindowBlur)
     document.addEventListener('fullscreenchange', handleFullscreenChange)
+    document.addEventListener('webkitfullscreenchange', handleFullscreenChange)
     document.addEventListener('pointerdown', handleInteraksiLayarPenuh)
     document.addEventListener('contextmenu', handleContextMenu)
     document.addEventListener('copy', handleCopyOrCut)
@@ -2458,6 +2493,7 @@ function App() {
       document.removeEventListener('visibilitychange', handleVisibilityChange)
       window.removeEventListener('blur', handleWindowBlur)
       document.removeEventListener('fullscreenchange', handleFullscreenChange)
+      document.removeEventListener('webkitfullscreenchange', handleFullscreenChange)
       document.removeEventListener('pointerdown', handleInteraksiLayarPenuh)
       document.removeEventListener('contextmenu', handleContextMenu)
       document.removeEventListener('copy', handleCopyOrCut)
@@ -2656,6 +2692,8 @@ function App() {
   }
 
   const mulaiSimulasi = () => {
+    masukLayarPenuh()
+
     if (!mapelValid) {
       alert('Pilihan kosong atau tidak tersedia untuk soal saat ini.')
       return
@@ -2671,6 +2709,8 @@ function App() {
   }
 
   const loginPeserta = () => {
+    masukLayarPenuh()
+
     const userBersih = username.trim()
     const passBersih = password.trim()
     const lembagaBersih = namaLembaga.trim()
@@ -2717,6 +2757,8 @@ function App() {
   }
 
   const submitKonfirmasi = () => {
+    masukLayarPenuh()
+
     if (cekLembagaTerkunci(namaLembaga)) {
       alert('Akses untuk SDN KROPAK 1 telah digembok. Tidak dapat melanjutkan ke halaman berikutnya.')
       setHalaman('login')
@@ -2752,6 +2794,8 @@ function App() {
   }
 
   const mulaiUjian = () => {
+    masukLayarPenuh()
+
     const infoJadwal = getInfoJadwalMapel(mapel)
     if (!infoJadwal.diizinkan) {
       alert(infoJadwal.pesan)
@@ -2781,8 +2825,6 @@ function App() {
     if (soalSiap.length > 0) {
       setBankSoalAktif(soalSiap)
     }
-
-    masukLayarPenuh()
 
     setJawaban({})
     setRagu([])
@@ -2854,7 +2896,7 @@ function App() {
         width: '100%',
         position: 'relative',
         padding: '0 3.5%',
-        minHeight: '96px',
+        minHeight: '84px',
         boxSizing: 'border-box'
       }}
     >
@@ -2866,7 +2908,7 @@ function App() {
         </div>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '16px', color: '#ffffff' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', color: '#ffffff' }}>
         {reviu && (
           <span style={{ fontSize: '13px', color: '#ffffff', fontWeight: 500 }}>Reviu Hasil Simulasi</span>
         )}
@@ -2877,6 +2919,23 @@ function App() {
             style={{ fontSize: '14px', fontWeight: 500, color: '#ffffff' }}
           />
         )}
+        <button
+          type="button"
+          onClick={masukLayarPenuh}
+          title="Aktifkan Layar Penuh"
+          style={{
+            background: isFullscreenAktif ? '#16a34a' : 'rgba(255,255,255,0.18)',
+            color: '#ffffff',
+            border: '1px solid rgba(255,255,255,0.45)',
+            borderRadius: '6px',
+            padding: '6px 10px',
+            fontSize: '12px',
+            fontWeight: 600,
+            cursor: 'pointer'
+          }}
+        >
+          {isFullscreenAktif ? '✓ Fullscreen' : '⛶ Fullscreen'}
+        </button>
         <span
           title="Simulasi TKA"
           style={{
@@ -2900,7 +2959,7 @@ function App() {
   if (halaman === 'awal') {
     return (
       <div key={`awal-${sesiKey}`} className="awal-page">
-        <header className="awal-header">
+        <header className="awal-header" style={{ justifyContent: 'space-between', padding: '12px 24px' }}>
           <div className="awal-brand">
             <LogoTutWuri />
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', lineHeight: 1.35 }}>
@@ -2908,6 +2967,23 @@ function App() {
               <TeksTetap as="small" teks="APLIKASI TRY OUT TKA 1" />
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={masukLayarPenuh}
+            style={{
+              background: isFullscreenAktif ? '#16a34a' : 'rgba(255,255,255,0.18)',
+              color: '#ffffff',
+              border: '1px solid rgba(255,255,255,0.45)',
+              borderRadius: '8px',
+              padding: '7px 12px',
+              fontSize: '12.5px',
+              fontWeight: 600,
+              cursor: 'pointer'
+            }}
+          >
+            {isFullscreenAktif ? '✓ Mode Layar Penuh' : '⛶ Layar Penuh'}
+          </button>
         </header>
 
         <main className="awal-main">
@@ -3327,7 +3403,7 @@ function App() {
           top: 0,
           left: 0,
           width: '100vw',
-          height: '100vh',
+          height: '100dvh',
           background: 'rgba(0,0,0,0.4)',
           display: 'flex',
           alignItems: 'center',
@@ -3339,6 +3415,7 @@ function App() {
             padding: '32px',
             borderRadius: '16px',
             width: '450px',
+            maxWidth: '92vw',
             boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)',
             textAlign: 'left'
           }}>
@@ -3408,7 +3485,7 @@ function App() {
     const jumlahSoalReviu = bankSoalAktif.length
 
     return (
-      <div className="login-page" style={{ background: '#2563eb', minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+      <div className="login-page" style={{ background: '#2563eb', minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
         <Header peserta reviu />
 
         <main style={{ flex: 1, padding: '30px 5%' }}>
@@ -3700,7 +3777,7 @@ function App() {
             <button onClick={() => setLihatInfo(!lihatInfo)}>INFORMASI SOAL</button>
 
             <button type="button" onClick={masukLayarPenuh}>
-              ⛶ Layar Penuh
+              {isFullscreenAktif ? '✓ Layar Penuh' : '⛶ Layar Penuh'}
             </button>
 
             <span
