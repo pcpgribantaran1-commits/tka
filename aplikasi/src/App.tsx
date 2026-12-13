@@ -57,6 +57,13 @@ const DAFTAR_SD_24 = [
   'SDN GUNUNG TUGEL 2'
 ]
 
+const LEMBAGA_TERKUNCI = ['SDN KROPAK 1']
+
+function cekLembagaTerkunci(namaLembaga: string): boolean {
+  const bersih = String(namaLembaga || '').trim().toUpperCase()
+  return LEMBAGA_TERKUNCI.some(item => item.toUpperCase() === bersih)
+}
+
 const NOMOR_BINDO_GAMBAR_SCROLL_PENUH = [20, 24, 26, 29, 30, 31, 32, 33, 34, 35]
 
 function GambarSoal({
@@ -1696,7 +1703,7 @@ const BANK_SOAL_MATEMATIKA_PAKET_1: Omit<DataSoal, 'nomor'>[] = [
     nomorAsli: 14,
     tipe: 'pgk',
     bacaanTeks: [
-      '24 × 2.750. Pada operasi perkalian berlaku sifat distributif. Berdasarkan sifat tersebut, bentuk perkalian tersebut dapat diuraikan menjadi ....'
+      'Ibu membeli 24 kotak pensil. Setiap kotak berisi 2.750 pensil. Dengan sifat distributif, perkalian 24 x 2.750 dapat diurutkan menjadi ....'
     ],
     bacaanGambar: 'mtk6-soal-14.png',
     pertanyaan: 'Pilihlah lebih dari satu jawaban yang benar.',
@@ -1707,7 +1714,7 @@ const BANK_SOAL_MATEMATIKA_PAKET_1: Omit<DataSoal, 'nomor'>[] = [
       { kode: 'C', teks: 'c. (20 × 2.750) + (4 × 2.750)' },
       { kode: 'D', teks: 'd. (20 × 2.000) + (4 × 750)' }
     ],
-    kunciKodePgk: ['A', 'D'],
+    kunciKodePgk: ['A', 'C'],
     kunciText: '',
     kunciTeksReviu: ''
   },
@@ -2100,6 +2107,7 @@ function App() {
   const jenjangValid = jenjang === 'SD/MI/Sederajat'
   const jenisValid = jenjangValid && jenis === 'Mata Pelajaran Wajib'
   const mapelValid = jenisValid && MAPEL_TERSEDIA.includes(mapel)
+  const isLembagaTerkunci = cekLembagaTerkunci(namaLembaga)
 
   const identitasPeserta = `${username} - PESERTA TRY OUT TKA 1`
 
@@ -2150,6 +2158,11 @@ function App() {
       if (!rawSesi) return
       const tersimpan = JSON.parse(rawSesi)
       if (!tersimpan || !Array.isArray(tersimpan.bankSoalAktif) || tersimpan.bankSoalAktif.length === 0) {
+        return
+      }
+
+      if (cekLembagaTerkunci(tersimpan.namaLembaga || '')) {
+        localStorage.removeItem(KEY_SESI_UJIAN)
         return
       }
 
@@ -2407,6 +2420,14 @@ function App() {
     const passBersih = password.trim()
     const lembagaBersih = namaLembaga.trim()
 
+    if (cekLembagaTerkunci(lembagaBersih)) {
+      const pesanKunci =
+        'Akses untuk SDN KROPAK 1 telah digembok karena sudah menyelesaikan pengerjaan (Bahasa Indonesia & Matematika). Tidak dapat melanjutkan ke halaman berikutnya.'
+      setErrorLogin(pesanKunci)
+      alert(pesanKunci)
+      return
+    }
+
     if (!userBersih || !passBersih || !lembagaBersih) {
       setErrorLogin('Username, Password, dan Nama Lembaga / Sekolah wajib diisi semua.')
       alert('Username, Password, dan Nama Lembaga / Sekolah wajib diisi semua.')
@@ -2442,6 +2463,12 @@ function App() {
   }
 
   const submitKonfirmasi = () => {
+    if (cekLembagaTerkunci(namaLembaga)) {
+      alert('Akses untuk SDN KROPAK 1 telah digembok. Tidak dapat melanjutkan ke halaman berikutnya.')
+      setHalaman('login')
+      return
+    }
+
     const namaManualBersih = namaPesertaManual.trim()
     if (!namaManualBersih) {
       alert('Silakan tulis Nama Peserta secara manual terlebih dahulu.')
@@ -2472,6 +2499,12 @@ function App() {
   }
 
   const mulaiUjian = () => {
+    if (cekLembagaTerkunci(namaLembaga)) {
+      alert('Akses untuk SDN KROPAK 1 telah digembok. Tidak dapat memulai ujian.')
+      setHalaman('login')
+      return
+    }
+
     const sudahSelesai = cariRekamanSelesai(username, namaLembaga, namaPeserta, mapel)
     if (sudahSelesai) {
       alihkanKeSudahSelesai(sudahSelesai)
@@ -2704,7 +2737,7 @@ function App() {
                 value={username}
                 onChange={e => {
                   setUsername(e.target.value)
-                  if (errorLogin) setErrorLogin('')
+                  if (errorLogin && !isLembagaTerkunci) setErrorLogin('')
                 }}
               />
             </div>
@@ -2724,7 +2757,7 @@ function App() {
                 value={password}
                 onChange={e => {
                   setPassword(e.target.value)
-                  if (errorLogin) setErrorLogin('')
+                  if (errorLogin && !isLembagaTerkunci) setErrorLogin('')
                 }}
                 style={
                   {
@@ -2742,42 +2775,78 @@ function App() {
               </button>
             </div>
 
-            <div className="login-field">
-              <span>🏫</span>
+            <div
+              className="login-field"
+              style={{
+                borderColor: isLembagaTerkunci ? '#dc2626' : undefined,
+                backgroundColor: isLembagaTerkunci ? '#fef2f2' : undefined
+              }}
+            >
+              <span>{isLembagaTerkunci ? '🔒' : '🏫'}</span>
               <select
                 name={`tka_lembaga_${sesiKey}`}
                 value={namaLembaga}
                 onChange={e => {
-                  setNamaLembaga(e.target.value)
-                  if (errorLogin) setErrorLogin('')
+                  const pilihan = e.target.value
+                  setNamaLembaga(pilihan)
+                  if (cekLembagaTerkunci(pilihan)) {
+                    setErrorLogin(
+                      `Akses untuk ${pilihan} telah digembok karena sudah menyelesaikan pengerjaan (Bahasa Indonesia & Matematika).`
+                    )
+                  } else {
+                    setErrorLogin('')
+                  }
                 }}
-                style={{ color: namaLembaga ? '#0f172a' : '#77818d' }}
+                style={{
+                  color: isLembagaTerkunci
+                    ? '#dc2626'
+                    : namaLembaga
+                      ? '#0f172a'
+                      : '#77818d',
+                  fontWeight: isLembagaTerkunci ? 700 : 400
+                }}
               >
                 <option value="">Nama Lembaga / Sekolah...</option>
-                {DAFTAR_SD_24.map(sd => (
-                  <option key={sd} value={sd}>
-                    {sd}
-                  </option>
-                ))}
+                {DAFTAR_SD_24.map(sd => {
+                  const terkunci = cekLembagaTerkunci(sd)
+                  return (
+                    <option key={sd} value={sd}>
+                      {terkunci ? `🔒 ${sd} (Terkunci)` : sd}
+                    </option>
+                  )
+                })}
               </select>
             </div>
 
             {errorLogin && (
               <div
                 style={{
+                  backgroundColor: '#fef2f2',
+                  border: '1px solid #fecaca',
+                  borderRadius: '8px',
+                  padding: '10px 12px',
                   color: '#dc2626',
                   fontSize: '13px',
                   fontWeight: 600,
                   marginBottom: '12px',
-                  textAlign: 'left'
+                  textAlign: 'left',
+                  lineHeight: 1.45
                 }}
               >
                 {errorLogin}
               </div>
             )}
 
-            <button type="submit" className="login-button">
-              Login
+            <button
+              type="submit"
+              className="login-button"
+              disabled={isLembagaTerkunci}
+              style={{
+                backgroundColor: isLembagaTerkunci ? '#94a3b8' : undefined,
+                cursor: isLembagaTerkunci ? 'not-allowed' : 'pointer'
+              }}
+            >
+              {isLembagaTerkunci ? '🔒 SDN KROPAK 1 Terkunci' : 'Login'}
             </button>
           </form>
         </main>
