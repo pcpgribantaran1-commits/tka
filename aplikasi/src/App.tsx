@@ -5,8 +5,8 @@ function buatToken() {
   return Math.random().toString(36).substring(2, 8).toUpperCase()
 }
 
-const TANGGAL_BINDO_PAKET_1 = '2026-12-13'
-const TANGGAL_MTK_PAKET_1 = '2026-12-13'
+const TANGGAL_BINDO_PAKET_1 = '2026-12-14'
+const TANGGAL_MTK_PAKET_1 = '2026-12-15'
 
 function TeksTetap({
   teks,
@@ -80,6 +80,23 @@ function getTanggalWib(): string {
   return `${y}-${m}-${d}`
 }
 
+function getMenitSekarangWib(): number {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Jakarta',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23'
+    }).formatToParts(new Date())
+    const jam = Number(parts.find(p => p.type === 'hour')?.value ?? 0)
+    const menit = Number(parts.find(p => p.type === 'minute')?.value ?? 0)
+    return jam * 60 + menit
+  } catch {
+    const now = new Date()
+    return now.getHours() * 60 + now.getMinutes()
+  }
+}
+
 function getInfoJadwalMapel(namaMapel: string): {
   diizinkan: boolean
   tanggalWajib: string
@@ -87,26 +104,38 @@ function getInfoJadwalMapel(namaMapel: string): {
   pesan: string
 } {
   const hariIniWib = getTanggalWib()
+  const menitSekarangWib = getMenitSekarangWib()
+  const waktuMulai = 7 * 60
 
   if (namaMapel === 'Bahasa Indonesia - SD Sederajat (Paket 1)') {
-    const labelTanggal = '13 Desember 2026'
-    const diizinkan = hariIniWib === TANGGAL_BINDO_PAKET_1
+    const labelTanggal = '14 Desember 2026'
+    const tanggalSesuai = hariIniWib === TANGGAL_BINDO_PAKET_1
+    const diizinkan = tanggalSesuai && menitSekarangWib >= waktuMulai
+    let pesan = `Mata pelajaran \"Bahasa Indonesia - SD Sederajat (Paket 1)\" hanya dapat dikerjakan pada tanggal ${labelTanggal}, mulai pukul 07.00 WIB sampai selesai.`
+    if (tanggalSesuai && menitSekarangWib < waktuMulai) {
+      pesan = `Tes Bahasa Indonesia baru dapat dibuka pada tanggal ${labelTanggal} mulai pukul 07.00 WIB.`
+    }
     return {
       diizinkan,
       tanggalWajib: TANGGAL_BINDO_PAKET_1,
       labelTanggal,
-      pesan: `Mata pelajaran "Bahasa Indonesia - SD Sederajat (Paket 1)" hanya dapat dikerjakan pada tanggal ${labelTanggal}. Di luar tanggal tersebut aplikasi tidak dapat dikerjakan.`
+      pesan
     }
   }
 
   if (namaMapel === 'Matematika - SD Sederajat (Paket 1)') {
-    const labelTanggal = '13 Desember 2026'
-    const diizinkan = hariIniWib === TANGGAL_MTK_PAKET_1
+    const labelTanggal = '15 Desember 2026'
+    const tanggalSesuai = hariIniWib === TANGGAL_MTK_PAKET_1
+    const diizinkan = tanggalSesuai && menitSekarangWib >= waktuMulai
+    let pesan = `Mata pelajaran \"Matematika - SD Sederajat (Paket 1)\" hanya dapat dikerjakan pada tanggal ${labelTanggal}, mulai pukul 07.00 WIB sampai selesai.`
+    if (tanggalSesuai && menitSekarangWib < waktuMulai) {
+      pesan = `Tes Matematika baru dapat dibuka pada tanggal ${labelTanggal} mulai pukul 07.00 WIB.`
+    }
     return {
       diizinkan,
       tanggalWajib: TANGGAL_MTK_PAKET_1,
       labelTanggal,
-      pesan: `Mata pelajaran "Matematika - SD Sederajat (Paket 1)" hanya dapat dikerjakan pada tanggal ${labelTanggal}. Di luar tanggal tersebut aplikasi tidak dapat dikerjakan.`
+      pesan
     }
   }
 
