@@ -5,6 +5,73 @@ function buatToken() {
   return Math.random().toString(36).substring(2, 8).toUpperCase()
 }
 
+const TANGGAL_BINDO_PAKET_1 = '2026-12-13'
+const TANGGAL_MTK_PAKET_1 = '2026-12-13'
+
+function getTanggalWib(): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Jakarta',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).formatToParts(new Date())
+
+    const year = parts.find(p => p.type === 'year')?.value || ''
+    const month = parts.find(p => p.type === 'month')?.value || ''
+    const day = parts.find(p => p.type === 'day')?.value || ''
+    if (year && month && day) {
+      return `${year}-${month}-${day}`
+    }
+  } catch {
+    // fallback ke waktu lokal jika Intl tidak mendukung zona waktu
+  }
+
+  const now = new Date()
+  const y = now.getFullYear()
+  const m = String(now.getMonth() + 1).padStart(2, '0')
+  const d = String(now.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+function getInfoJadwalMapel(namaMapel: string): {
+  diizinkan: boolean
+  tanggalWajib: string
+  labelTanggal: string
+  pesan: string
+} {
+  const hariIniWib = getTanggalWib()
+
+  if (namaMapel === 'Bahasa Indonesia - SD Sederajat (Paket 1)') {
+    const labelTanggal = '14 Desember 2026'
+    const diizinkan = hariIniWib === TANGGAL_BINDO_PAKET_1
+    return {
+      diizinkan,
+      tanggalWajib: TANGGAL_BINDO_PAKET_1,
+      labelTanggal,
+      pesan: `Mata pelajaran "Bahasa Indonesia - SD Sederajat (Paket 1)" hanya dapat dikerjakan pada tanggal ${labelTanggal}. Di luar tanggal tersebut aplikasi tidak dapat dikerjakan.`
+    }
+  }
+
+  if (namaMapel === 'Matematika - SD Sederajat (Paket 1)') {
+    const labelTanggal = '15 Desember 2026'
+    const diizinkan = hariIniWib === TANGGAL_MTK_PAKET_1
+    return {
+      diizinkan,
+      tanggalWajib: TANGGAL_MTK_PAKET_1,
+      labelTanggal,
+      pesan: `Mata pelajaran "Matematika - SD Sederajat (Paket 1)" hanya dapat dikerjakan pada tanggal ${labelTanggal}. Di luar tanggal tersebut aplikasi tidak dapat dikerjakan.`
+    }
+  }
+
+  return {
+    diizinkan: false,
+    tanggalWajib: '',
+    labelTanggal: '-',
+    pesan: 'Pilihan kosong atau tidak tersedia untuk soal saat ini.'
+  }
+}
+
 const ASSET_CACHE = new Map<string, string>()
 
 function resolveAssetUrl(rawPath?: string): string {
@@ -2107,6 +2174,7 @@ function App() {
   const jenjangValid = jenjang === 'SD/MI/Sederajat'
   const jenisValid = jenjangValid && jenis === 'Mata Pelajaran Wajib'
   const mapelValid = jenisValid && MAPEL_TERSEDIA.includes(mapel)
+  const infoJadwalAktif = getInfoJadwalMapel(mapel)
   const isLembagaTerkunci = cekLembagaTerkunci(namaLembaga)
   const labelPesertaKanan = 'PESERTA TRY OUT TKA 1'
 
@@ -2169,6 +2237,11 @@ function App() {
       if (!rawSesi) return
       const tersimpan = JSON.parse(rawSesi)
       if (!tersimpan || !Array.isArray(tersimpan.bankSoalAktif) || tersimpan.bankSoalAktif.length === 0) {
+        return
+      }
+
+      if (!getInfoJadwalMapel(tersimpan.mapel || '').diizinkan) {
+        localStorage.removeItem(KEY_SESI_UJIAN)
         return
       }
 
@@ -2424,6 +2497,11 @@ function App() {
       alert('Pilihan kosong atau tidak tersedia untuk soal saat ini.')
       return
     }
+    const infoJadwal = getInfoJadwalMapel(mapel)
+    if (!infoJadwal.diizinkan) {
+      alert(infoJadwal.pesan)
+      return
+    }
     setErrorLogin('')
     setPesanSudahSelesai('')
     setHalaman('login')
@@ -2511,6 +2589,13 @@ function App() {
   }
 
   const mulaiUjian = () => {
+    const infoJadwal = getInfoJadwalMapel(mapel)
+    if (!infoJadwal.diizinkan) {
+      alert(infoJadwal.pesan)
+      keluarKeHalamanAwal()
+      return
+    }
+
     if (cekLembagaTerkunci(namaLembaga)) {
       alert('Akses untuk SDN KROPAK 1 telah digembok. Tidak dapat memulai ujian.')
       setHalaman('login')
@@ -2714,6 +2799,25 @@ function App() {
               {jenisValid && mapel !== '' && !mapelValid && (
                 <div style={{ marginTop: '6px', color: '#64748b', fontSize: '13px' }}>
                   (Kosong / belum tersedia)
+                </div>
+              )}
+              {mapelValid && (
+                <div
+                  style={{
+                    marginTop: '8px',
+                    padding: '8px 10px',
+                    borderRadius: '8px',
+                    fontSize: '12.5px',
+                    lineHeight: 1.45,
+                    background: infoJadwalAktif.diizinkan ? '#ecfdf5' : '#fef2f2',
+                    border: `1px solid ${infoJadwalAktif.diizinkan ? '#a7f3d0' : '#fecaca'}`,
+                    color: infoJadwalAktif.diizinkan ? '#065f46' : '#991b1b'
+                  }}
+                >
+                  <strong>Jadwal Pengerjaan:</strong> {infoJadwalAktif.labelTanggal} (WIB).{' '}
+                  {infoJadwalAktif.diizinkan
+                    ? 'Akses dibuka hari ini.'
+                    : 'Di luar tanggal tersebut aplikasi tidak dapat dikerjakan.'}
                 </div>
               )}
             </div>
@@ -3011,6 +3115,10 @@ function App() {
             <div className="tes-group">
               <label>Status Tes</label>
               <div>Tes Baru (1x Pengerjaan)</div>
+            </div>
+            <div className="tes-group">
+              <label>Jadwal Pengerjaan</label>
+              <div>{infoJadwalAktif.labelTanggal}</div>
             </div>
             <div className="tes-group">
               <label>Waktu Tes</label>
