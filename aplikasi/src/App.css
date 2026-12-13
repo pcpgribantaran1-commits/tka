@@ -1233,3 +1233,63 @@ textarea {
     height: 20px;
   }
 }
+html,
+body,
+#root {
+  width: 100%;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+}
+
+.awal-page,
+.login-page,
+.konfirmasi-page {
+  width: 100%;
+  min-height: 100dvh;
+  box-sizing: border-box;
+}
+
+/* Saat mode layar penuh aktif, buat area utama lebih lebar dan memenuhi layar */
+:fullscreen .awal-main,
+:fullscreen .login-main,
+:fullscreen .konfirmasi-layout,
+:fullscreen .lembar-ujian {
+  max-width: 100%;
+  width: 100%;
+  min-height: calc(100dvh - 96px);
+  box-sizing: border-box;
+}
+
+:-webkit-full-screen .awal-main,
+:-webkit-full-screen .login-main,
+:-webkit-full-screen .konfirmasi-layout,
+:-webkit-full-screen .lembar-ujian {
+  max-width: 100%;
+  width: 100%;
+  min-height: calc(100dvh - 96px);
+  box-sizing: border-box;
+}
+
+@media (max-width: 640px) {
+  .awal-main,
+  .login-main,
+  .konfirmasi-layout,
+  .lembar-ujian {
+    width: 100%;
+    padding-left: 12px;
+    padding-right: 12px;
+    box-sizing: border-box;
+  }
+
+  .awal-card,
+  .login-card,
+  .tes-card,
+  .data-card,
+  .token-card {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+}
