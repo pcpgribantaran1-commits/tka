@@ -5,120 +5,6 @@ function buatToken() {
   return Math.random().toString(36).substring(2, 8).toUpperCase()
 }
 
-const TANGGAL_BINDO_PAKET_1 = '2026-12-14'
-const TANGGAL_MTK_PAKET_1 = '2026-12-15'
-const BATAS_PELANGGARAN_ANTI_CONTEK = 3
-
-function TeksTetap({
-  teks,
-  as: Tag = 'span',
-  style
-}: {
-  teks: string
-  as?: 'h1' | 'strong' | 'small' | 'span' | 'div'
-  style?: React.CSSProperties
-}) {
-  const ref = useRef<HTMLElement | null>(null)
-
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-
-    if (el.textContent !== teks) {
-      el.textContent = teks
-    }
-
-    const observer = new MutationObserver(() => {
-      if (el.textContent !== teks) {
-        el.textContent = teks
-      }
-    })
-
-    observer.observe(el, {
-      characterData: true,
-      childList: true,
-      subtree: true
-    })
-
-    return () => observer.disconnect()
-  }, [teks])
-
-  return (
-    <Tag
-      ref={ref as any}
-      className="notranslate"
-      translate="no"
-      style={style}
-    >
-      {teks}
-    </Tag>
-  )
-}
-
-function getTanggalWib(): string {
-  try {
-    const parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Asia/Jakarta',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit'
-    }).formatToParts(new Date())
-
-    const year = parts.find(p => p.type === 'year')?.value || ''
-    const month = parts.find(p => p.type === 'month')?.value || ''
-    const day = parts.find(p => p.type === 'day')?.value || ''
-    if (year && month && day) {
-      return `${year}-${month}-${day}`
-    }
-  } catch {
-    // fallback ke waktu lokal jika Intl tidak mendukung zona waktu
-  }
-
-  const now = new Date()
-  const y = now.getFullYear()
-  const m = String(now.getMonth() + 1).padStart(2, '0')
-  const d = String(now.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
-}
-
-function getInfoJadwalMapel(namaMapel: string): {
-  diizinkan: boolean
-  tanggalWajib: string
-  labelTanggal: string
-  pesan: string
-} {
-  const hariIniWib = getTanggalWib()
-
-  if (namaMapel === 'Bahasa Indonesia - SD Sederajat (Paket 1)') {
-    const labelTanggal = '14 Desember 2026'
-    const diizinkan = hariIniWib === TANGGAL_BINDO_PAKET_1
-    return {
-      diizinkan,
-      tanggalWajib: TANGGAL_BINDO_PAKET_1,
-      labelTanggal,
-      pesan: `Mata pelajaran "Bahasa Indonesia - SD Sederajat (Paket 1)" hanya dapat dikerjakan pada tanggal ${labelTanggal}. Di luar tanggal tersebut aplikasi tidak dapat dikerjakan.`
-    }
-  }
-
-  if (namaMapel === 'Matematika - SD Sederajat (Paket 1)') {
-    const labelTanggal = '15 Desember 2026'
-    const diizinkan = hariIniWib === TANGGAL_MTK_PAKET_1
-    return {
-      diizinkan,
-      tanggalWajib: TANGGAL_MTK_PAKET_1,
-      labelTanggal,
-      pesan: `Mata pelajaran "Matematika - SD Sederajat (Paket 1)" hanya dapat dikerjakan pada tanggal ${labelTanggal}. Di luar tanggal tersebut aplikasi tidak dapat dikerjakan.`
-    }
-  }
-
-  return {
-    diizinkan: false,
-    tanggalWajib: '',
-    labelTanggal: '-',
-    pesan: 'Pilihan kosong atau tidak tersedia untuk soal saat ini.'
-  }
-}
-
 const ASSET_CACHE = new Map<string, string>()
 
 function resolveAssetUrl(rawPath?: string): string {
@@ -300,7 +186,6 @@ interface PayloadNilai {
   skor: number
   jawaban: Jawaban
   waktuKirim?: string
-  jumlahPelanggaran?: number
 }
 
 interface RekamanSelesai {
@@ -2209,11 +2094,6 @@ function App() {
   const [lihatInfo, setLihatInfo] = useState(false)
   const [ukuranFont, setUkuranFont] = useState(16)
 
-  const [isFullscreenAktif, setIsFullscreenAktif] = useState(false)
-  const [jumlahPelanggaran, setJumlahPelanggaran] = useState(0)
-  const [modalPeringatanPelanggaran, setModalPeringatanPelanggaran] = useState<string | null>(null)
-  const lockPelanggaranRef = useRef(false)
-
   const [waktuTes] = useState(() =>
     new Date().toLocaleString('id-ID', {
       day: '2-digit',
@@ -2227,53 +2107,8 @@ function App() {
   const jenjangValid = jenjang === 'SD/MI/Sederajat'
   const jenisValid = jenjangValid && jenis === 'Mata Pelajaran Wajib'
   const mapelValid = jenisValid && MAPEL_TERSEDIA.includes(mapel)
-  const infoJadwalAktif = getInfoJadwalMapel(mapel)
   const isLembagaTerkunci = cekLembagaTerkunci(namaLembaga)
   const labelPesertaKanan = 'PESERTA TRY OUT TKA 1'
-
-  const masukLayarPenuh = useCallback(() => {
-    const docAny = document as Document & {
-      webkitFullscreenElement?: Element | null
-    }
-    if (document.fullscreenElement || docAny.webkitFullscreenElement) {
-      setIsFullscreenAktif(true)
-      return
-    }
-
-    const el = document.documentElement as HTMLElement & {
-      webkitRequestFullscreen?: () => Promise<void> | void
-    }
-
-    if (el.requestFullscreen) {
-      el.requestFullscreen()
-        .then(() => setIsFullscreenAktif(true))
-        .catch(() => {})
-    } else if (el.webkitRequestFullscreen) {
-      try {
-        el.webkitRequestFullscreen()
-        setIsFullscreenAktif(true)
-      } catch {
-        // abaikan jika ditolak browser
-      }
-    }
-  }, [])
-
-  useEffect(() => {
-    const syncFullscreenStatus = () => {
-      const docAny = document as Document & {
-        webkitFullscreenElement?: Element | null
-      }
-      setIsFullscreenAktif(Boolean(document.fullscreenElement || docAny.webkitFullscreenElement))
-    }
-
-    syncFullscreenStatus()
-    document.addEventListener('fullscreenchange', syncFullscreenStatus)
-    document.addEventListener('webkitfullscreenchange', syncFullscreenStatus)
-    return () => {
-      document.removeEventListener('fullscreenchange', syncFullscreenStatus)
-      document.removeEventListener('webkitfullscreenchange', syncFullscreenStatus)
-    }
-  }, [])
 
   const pindahKeNomor = useCallback(
     (targetNomor: number) => {
@@ -2337,11 +2172,6 @@ function App() {
         return
       }
 
-      if (!getInfoJadwalMapel(tersimpan.mapel || '').diizinkan) {
-        localStorage.removeItem(KEY_SESI_UJIAN)
-        return
-      }
-
       if (cekLembagaTerkunci(tersimpan.namaLembaga || '')) {
         localStorage.removeItem(KEY_SESI_UJIAN)
         return
@@ -2380,7 +2210,6 @@ function App() {
           ? tersimpan.sisaWaktu
           : 75 * 60
       )
-      setJumlahPelanggaran(Number(tersimpan.jumlahPelanggaran) || 0)
       setPesanSudahSelesai('')
       setHalaman('ujian')
     } catch {
@@ -2403,103 +2232,13 @@ function App() {
           nomorAktif: nomorAman,
           jawaban,
           ragu,
-          sisaWaktu,
-          jumlahPelanggaran
+          sisaWaktu
         })
       )
     } catch {
       // abaikan jika storage penuh
     }
-  }, [halaman, mapel, username, namaLembaga, bankSoalAktif, nomorAktif, jawaban, ragu, sisaWaktu, jumlahPelanggaran])
-
-  useEffect(() => {
-    if (halaman !== 'ujian') return
-
-    const catatPelanggaran = (alasan: string) => {
-      if (lockPelanggaranRef.current) return
-      lockPelanggaranRef.current = true
-      window.setTimeout(() => {
-        lockPelanggaranRef.current = false
-      }, 900)
-
-      setJumlahPelanggaran(prev => {
-        const totalBaru = prev + 1
-        if (totalBaru >= BATAS_PELANGGARAN_ANTI_CONTEK) {
-          setModalPeringatanPelanggaran(
-            `Batas pengawasan terlampaui (${totalBaru}/${BATAS_PELANGGARAN_ANTI_CONTEK} kali keluar/pindah layar karena ${alasan}). Sesi ujian diarahkan ke konfirmasi penyelesaian.`
-          )
-          setHalaman('konfirmasiSelesai')
-        } else {
-          setModalPeringatanPelanggaran(
-            `Peringatan Anti-Nyontek (${totalBaru}/${BATAS_PELANGGARAN_ANTI_CONTEK}): Terdeteksi ${alasan}. Jangan membuka tab atau aplikasi lain selama ujian berlangsung!`
-          )
-        }
-        return totalBaru
-      })
-    }
-
-    const handleVisibilityChange = () => {
-      if (document.hidden) {
-        catatPelanggaran('berpindah tab atau meminimalkan halaman ujian')
-      }
-    }
-
-    const handleWindowBlur = () => {
-      catatPelanggaran('keluar dari jendela aplikasi ujian')
-    }
-
-    const handleFullscreenChange = () => {
-      const docAny = document as Document & {
-        webkitFullscreenElement?: Element | null
-      }
-      if (!document.fullscreenElement && !docAny.webkitFullscreenElement) {
-        catatPelanggaran('keluar dari mode layar penuh (fullscreen)')
-      }
-    }
-
-    const handleInteraksiLayarPenuh = () => {
-      const docAny = document as Document & {
-        webkitFullscreenElement?: Element | null
-      }
-      if (!document.fullscreenElement && !docAny.webkitFullscreenElement) {
-        masukLayarPenuh()
-      }
-    }
-
-    const handleContextMenu = (e: MouseEvent) => {
-      e.preventDefault()
-    }
-
-    const handleCopyOrCut = (e: ClipboardEvent) => {
-      const target = e.target as HTMLElement | null
-      const sedangMengetikJawaban =
-        target &&
-        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')
-      if (!sedangMengetikJawaban) {
-        e.preventDefault()
-      }
-    }
-
-    document.addEventListener('visibilitychange', handleVisibilityChange)
-    window.addEventListener('blur', handleWindowBlur)
-    document.addEventListener('fullscreenchange', handleFullscreenChange)
-    document.addEventListener('webkitfullscreenchange', handleFullscreenChange)
-    document.addEventListener('pointerdown', handleInteraksiLayarPenuh)
-    document.addEventListener('contextmenu', handleContextMenu)
-    document.addEventListener('copy', handleCopyOrCut)
-    document.addEventListener('cut', handleCopyOrCut)
-
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange)
-      window.removeEventListener('blur', handleWindowBlur)
-      document.removeEventListener('fullscreenchange', handleFullscreenChange)
-      document.removeEventListener('webkitfullscreenchange', handleFullscreenChange)
-      document.removeEventListener('pointerdown', handleInteraksiLayarPenuh)
-      document.removeEventListener('contextmenu', handleContextMenu)
-      document.removeEventListener('copy', handleCopyOrCut)
-      document.removeEventListener('cut', handleCopyOrCut)
-    }
-  }, [halaman, masukLayarPenuh])
+  }, [halaman, mapel, username, namaLembaga, bankSoalAktif, nomorAktif, jawaban, ragu, sisaWaktu])
 
   useEffect(() => {
     if (halaman === 'ujian') {
@@ -2520,9 +2259,6 @@ function App() {
   }, [halaman, sesiKey])
 
   const keluarKeHalamanAwal = () => {
-    if (document.fullscreenElement && document.exitFullscreen) {
-      document.exitFullscreen().catch(() => {})
-    }
     setJenjang('SD/MI/Sederajat')
     setJenis('Mata Pelajaran Wajib')
     setMapel('')
@@ -2550,8 +2286,6 @@ function App() {
     setJawaban({})
     setRagu([])
     setSisaWaktu(75 * 60)
-    setJumlahPelanggaran(0)
-    setModalPeringatanPelanggaran(null)
     setLihatDaftar(false)
     setLihatInfo(false)
     setUkuranFont(16)
@@ -2599,8 +2333,7 @@ function App() {
       mapel: mapel,
       skor: nilaiSkala100,
       jawaban: jawaban,
-      waktuKirim: new Date().toISOString(),
-      jumlahPelanggaran
+      waktuKirim: new Date().toISOString()
     }
 
     simpanRekamanSelesai({
@@ -2620,10 +2353,6 @@ function App() {
       // abaikan jika storage tidak tersedia
     }
 
-    if (document.fullscreenElement && document.exitFullscreen) {
-      document.exitFullscreen().catch(() => {})
-    }
-
     if (navigator.onLine) {
       kirimPayloadKeAppsScript(payload)
     } else {
@@ -2631,7 +2360,6 @@ function App() {
       simpanAntreanNilai([...antreanLama, payload])
     }
 
-    setModalPeringatanPelanggaran(null)
     setPesanSudahSelesai('')
     setSedangMengirim(false)
     setHalaman('reviu')
@@ -2692,15 +2420,8 @@ function App() {
   }
 
   const mulaiSimulasi = () => {
-    masukLayarPenuh()
-
     if (!mapelValid) {
       alert('Pilihan kosong atau tidak tersedia untuk soal saat ini.')
-      return
-    }
-    const infoJadwal = getInfoJadwalMapel(mapel)
-    if (!infoJadwal.diizinkan) {
-      alert(infoJadwal.pesan)
       return
     }
     setErrorLogin('')
@@ -2709,8 +2430,6 @@ function App() {
   }
 
   const loginPeserta = () => {
-    masukLayarPenuh()
-
     const userBersih = username.trim()
     const passBersih = password.trim()
     const lembagaBersih = namaLembaga.trim()
@@ -2757,8 +2476,6 @@ function App() {
   }
 
   const submitKonfirmasi = () => {
-    masukLayarPenuh()
-
     if (cekLembagaTerkunci(namaLembaga)) {
       alert('Akses untuk SDN KROPAK 1 telah digembok. Tidak dapat melanjutkan ke halaman berikutnya.')
       setHalaman('login')
@@ -2794,15 +2511,6 @@ function App() {
   }
 
   const mulaiUjian = () => {
-    masukLayarPenuh()
-
-    const infoJadwal = getInfoJadwalMapel(mapel)
-    if (!infoJadwal.diizinkan) {
-      alert(infoJadwal.pesan)
-      keluarKeHalamanAwal()
-      return
-    }
-
     if (cekLembagaTerkunci(namaLembaga)) {
       alert('Akses untuk SDN KROPAK 1 telah digembok. Tidak dapat memulai ujian.')
       setHalaman('login')
@@ -2830,8 +2538,6 @@ function App() {
     setRagu([])
     setNomorAktif(1)
     setSisaWaktu(75 * 60)
-    setJumlahPelanggaran(0)
-    setModalPeringatanPelanggaran(null)
     setLihatDaftar(false)
     setLihatInfo(false)
     setHalaman('ujian')
@@ -2896,46 +2602,27 @@ function App() {
         width: '100%',
         position: 'relative',
         padding: '0 3.5%',
-        minHeight: '84px',
+        minHeight: '96px',
         boxSizing: 'border-box'
       }}
     >
       <div className="anbk-brand">
         <LogoTutWuri />
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', lineHeight: 1.4 }}>
-          <TeksTetap as="strong" teks="PUSMENDIK" />
-          <TeksTetap as="small" teks="APLIKASI TRY OUT TKA 1" />
+          <strong>PUSMENDIK</strong>
+          <small>APLIKASI TRY OUT TKA 1</small>
         </div>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', color: '#ffffff' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '16px', color: '#ffffff' }}>
         {reviu && (
           <span style={{ fontSize: '13px', color: '#ffffff', fontWeight: 500 }}>Reviu Hasil Simulasi</span>
         )}
         {peserta && (
-          <TeksTetap
-            as="span"
-            teks={labelPesertaKanan}
-            style={{ fontSize: '14px', fontWeight: 500, color: '#ffffff' }}
-          />
+          <span style={{ fontSize: '14px', fontWeight: 500, color: '#ffffff' }}>
+            {labelPesertaKanan}
+          </span>
         )}
-        <button
-          type="button"
-          onClick={masukLayarPenuh}
-          title="Aktifkan Layar Penuh"
-          style={{
-            background: isFullscreenAktif ? '#16a34a' : 'rgba(255,255,255,0.18)',
-            color: '#ffffff',
-            border: '1px solid rgba(255,255,255,0.45)',
-            borderRadius: '6px',
-            padding: '6px 10px',
-            fontSize: '12px',
-            fontWeight: 600,
-            cursor: 'pointer'
-          }}
-        >
-          {isFullscreenAktif ? '✓ Fullscreen' : '⛶ Fullscreen'}
-        </button>
         <span
           title="Simulasi TKA"
           style={{
@@ -2959,41 +2646,20 @@ function App() {
   if (halaman === 'awal') {
     return (
       <div key={`awal-${sesiKey}`} className="awal-page">
-        <header className="awal-header" style={{ justifyContent: 'space-between', padding: '12px 24px' }}>
+        <header className="awal-header">
           <div className="awal-brand">
             <LogoTutWuri />
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', lineHeight: 1.35 }}>
-              <TeksTetap as="strong" teks="PUSMENDIK" />
-              <TeksTetap as="small" teks="APLIKASI TRY OUT TKA 1" />
+              <strong>PUSMENDIK</strong>
+              <small>APLIKASI TRY OUT TKA 1</small>
             </div>
           </div>
-
-          <button
-            type="button"
-            onClick={masukLayarPenuh}
-            style={{
-              background: isFullscreenAktif ? '#16a34a' : 'rgba(255,255,255,0.18)',
-              color: '#ffffff',
-              border: '1px solid rgba(255,255,255,0.45)',
-              borderRadius: '8px',
-              padding: '7px 12px',
-              fontSize: '12.5px',
-              fontWeight: 600,
-              cursor: 'pointer'
-            }}
-          >
-            {isFullscreenAktif ? '✓ Mode Layar Penuh' : '⛶ Layar Penuh'}
-          </button>
         </header>
 
         <main className="awal-main">
           <div className="awal-card">
             <div className="awal-icon">🎓</div>
-            <TeksTetap
-              as="h1"
-              teks="TRY OUT TKA 1"
-              style={{ color: '#0f172a', fontWeight: 800 }}
-            />
+            <h1 style={{ color: '#0f172a', fontWeight: 800 }}>TRY OUT TKA 1</h1>
             <p className="awal-subtitle">Pilih jenjang dan mata pelajaran untuk memulai simulasi</p>
 
             <div className="awal-group">
@@ -3050,25 +2716,6 @@ function App() {
                   (Kosong / belum tersedia)
                 </div>
               )}
-              {mapelValid && (
-                <div
-                  style={{
-                    marginTop: '8px',
-                    padding: '8px 10px',
-                    borderRadius: '8px',
-                    fontSize: '12.5px',
-                    lineHeight: 1.45,
-                    background: infoJadwalAktif.diizinkan ? '#ecfdf5' : '#fef2f2',
-                    border: `1px solid ${infoJadwalAktif.diizinkan ? '#a7f3d0' : '#fecaca'}`,
-                    color: infoJadwalAktif.diizinkan ? '#065f46' : '#991b1b'
-                  }}
-                >
-                  <strong>Jadwal Pengerjaan:</strong> {infoJadwalAktif.labelTanggal} (WIB).{' '}
-                  {infoJadwalAktif.diizinkan
-                    ? 'Akses dibuka hari ini.'
-                    : 'Di luar tanggal tersebut aplikasi tidak dapat dikerjakan.'}
-                </div>
-              )}
             </div>
 
             <button className="awal-button" onClick={mulaiSimulasi}>
@@ -3076,9 +2723,7 @@ function App() {
             </button>
           </div>
 
-          <div className="awal-copyright">
-            Copyright © 2026 <TeksTetap as="span" teks="Pusmendik" />. All rights reserved.
-          </div>
+          <div className="awal-copyright">Copyright © 2026 Pusmendik. All rights reserved.</div>
         </main>
       </div>
     )
@@ -3252,9 +2897,7 @@ function App() {
 
               <div className="data-group">
                 <label>Nama Peserta</label>
-                <div className="readonly-value">
-                  <TeksTetap as="span" teks={labelPesertaKanan} />
-                </div>
+                <div className="readonly-value">{labelPesertaKanan}</div>
               </div>
 
               <div className="data-group">
@@ -3370,14 +3013,6 @@ function App() {
               <div>Tes Baru (1x Pengerjaan)</div>
             </div>
             <div className="tes-group">
-              <label>Jadwal Pengerjaan</label>
-              <div>{infoJadwalAktif.labelTanggal}</div>
-            </div>
-            <div className="tes-group">
-              <label>Mode Pengawasan</label>
-              <div>Anti-Nyontek Aktif (Maks. {BATAS_PELANGGARAN_ANTI_CONTEK}x pindah/keluar layar)</div>
-            </div>
-            <div className="tes-group">
               <label>Waktu Tes</label>
               <div>{waktuTes}</div>
             </div>
@@ -3403,7 +3038,7 @@ function App() {
           top: 0,
           left: 0,
           width: '100vw',
-          height: '100dvh',
+          height: '100vh',
           background: 'rgba(0,0,0,0.4)',
           display: 'flex',
           alignItems: 'center',
@@ -3415,26 +3050,10 @@ function App() {
             padding: '32px',
             borderRadius: '16px',
             width: '450px',
-            maxWidth: '92vw',
             boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)',
             textAlign: 'left'
           }}>
             <h3 style={{ margin: '0 0 16px 0', fontSize: '20px', color: '#1e293b' }}>Konfirmasi Tes</h3>
-            {modalPeringatanPelanggaran && (
-              <div style={{
-                background: '#fef2f2',
-                border: '1px solid #fecaca',
-                color: '#b91c1c',
-                borderRadius: '8px',
-                padding: '10px 12px',
-                fontSize: '13px',
-                fontWeight: 600,
-                marginBottom: '14px',
-                lineHeight: 1.5
-              }}>
-                {modalPeringatanPelanggaran}
-              </div>
-            )}
             <p style={{ fontSize: '14px', color: '#475569', lineHeight: 1.6, marginBottom: '24px' }}>
               Terimakasih telah berpartisipasi dalam tes ini. Silahkan tekan tombol <span style={{ background: '#dc2626', color: '#fff', padding: '2px 6px', borderRadius: '4px', fontWeight: 'bold' }}>SELESAI TES</span> untuk mengakhiri tes (setelah selesai, mapel ini tidak dapat dikerjakan ulang). Atau tekan tombol <span style={{ background: '#059669', color: '#fff', padding: '2px 6px', borderRadius: '4px', fontWeight: 'bold' }}>KEMBALI</span> untuk kembali ke halaman tes.
             </p>
@@ -3457,19 +3076,16 @@ function App() {
               </button>
               <button
                 type="button"
-                disabled={sedangMengirim || jumlahPelanggaran >= BATAS_PELANGGARAN_ANTI_CONTEK}
-                onClick={() => {
-                  setModalPeringatanPelanggaran(null)
-                  setHalaman('ujian')
-                }}
+                disabled={sedangMengirim}
+                onClick={() => setHalaman('ujian')}
                 style={{
-                  background: jumlahPelanggaran >= BATAS_PELANGGARAN_ANTI_CONTEK ? '#94a3b8' : '#059669',
+                  background: '#059669',
                   color: '#ffffff',
                   border: 'none',
                   padding: '10px 20px',
                   borderRadius: '8px',
                   fontWeight: 600,
-                  cursor: sedangMengirim || jumlahPelanggaran >= BATAS_PELANGGARAN_ANTI_CONTEK ? 'not-allowed' : 'pointer'
+                  cursor: sedangMengirim ? 'not-allowed' : 'pointer'
                 }}
               >
                 KEMBALI
@@ -3485,7 +3101,7 @@ function App() {
     const jumlahSoalReviu = bankSoalAktif.length
 
     return (
-      <div className="login-page" style={{ background: '#2563eb', minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
+      <div className="login-page" style={{ background: '#2563eb', minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
         <Header peserta reviu />
 
         <main style={{ flex: 1, padding: '30px 5%' }}>
@@ -3630,9 +3246,7 @@ function App() {
                 </div>
                 <div>
                   <strong style={{ display: 'block', fontSize: '16px', color: '#1e293b' }}>Total Soal</strong>
-                  <span style={{ fontSize: '13px', color: '#64748b' }}>
-                    {jumlahSoalReviu} Pertanyaan — Jawaban Anda telah tersimpan (Pelanggaran layar: {jumlahPelanggaran}x)
-                  </span>
+                  <span style={{ fontSize: '13px', color: '#64748b' }}>{jumlahSoalReviu} Pertanyaan — Jawaban Anda telah tersimpan</span>
                 </div>
               </div>
 
@@ -3704,61 +3318,8 @@ function App() {
   const ukuranFontSeragam = `${ukuranFont}px`
 
   return (
-    <div className="login-page" style={{ userSelect: 'none' }}>
+    <div className="login-page">
       <Header peserta />
-
-      {modalPeringatanPelanggaran && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(15, 23, 42, 0.65)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 1000,
-            padding: '16px'
-          }}
-        >
-          <div
-            style={{
-              background: '#ffffff',
-              borderRadius: '14px',
-              padding: '24px',
-              maxWidth: '440px',
-              width: '100%',
-              boxShadow: '0 20px 30px rgba(0,0,0,0.25)',
-              textAlign: 'left',
-              borderTop: '5px solid #dc2626'
-            }}
-          >
-            <h3 style={{ margin: '0 0 10px 0', color: '#b91c1c', fontSize: '18px' }}>
-              ⚠️ Peringatan Anti-Nyontek
-            </h3>
-            <p style={{ margin: '0 0 18px 0', color: '#334155', fontSize: '14px', lineHeight: 1.6 }}>
-              {modalPeringatanPelanggaran}
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setModalPeringatanPelanggaran(null)
-                masukLayarPenuh()
-              }}
-              style={{
-                background: '#1d4ed8',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: '8px',
-                padding: '10px 18px',
-                fontWeight: 600,
-                cursor: 'pointer'
-              }}
-            >
-              Saya Mengerti & Lanjutkan Ujian
-            </button>
-          </div>
-        </div>
-      )}
 
       <main className="lembar-ujian">
         <div className="ujian-top">
@@ -3775,25 +3336,6 @@ function App() {
 
           <div className="ujian-tools">
             <button onClick={() => setLihatInfo(!lihatInfo)}>INFORMASI SOAL</button>
-
-            <button type="button" onClick={masukLayarPenuh}>
-              {isFullscreenAktif ? '✓ Layar Penuh' : '⛶ Layar Penuh'}
-            </button>
-
-            <span
-              title="Jumlah terdeteksi pindah tab / keluar layar"
-              style={{
-                background: jumlahPelanggaran > 0 ? '#fef2f2' : '#f1f5f9',
-                color: jumlahPelanggaran > 0 ? '#b91c1c' : '#334155',
-                border: `1px solid ${jumlahPelanggaran > 0 ? '#fca5a5' : '#cbd5e1'}`,
-                padding: '4px 10px',
-                borderRadius: '6px',
-                fontSize: '12.5px',
-                fontWeight: 600
-              }}
-            >
-              🛡️ Pelanggaran: {jumlahPelanggaran}/{BATAS_PELANGGARAN_ANTI_CONTEK}
-            </span>
 
             <span className={sisaWaktu < 300 ? 'timer-warning' : ''}>
               Sisa Waktu : <strong>{formatWaktu(sisaWaktu)}</strong>
