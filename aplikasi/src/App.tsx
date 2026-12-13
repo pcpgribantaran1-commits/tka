@@ -2224,7 +2224,7 @@ function App() {
   const mapelValid = jenisValid && MAPEL_TERSEDIA.includes(mapel)
   const infoJadwalAktif = getInfoJadwalMapel(mapel)
   const isLembagaTerkunci = cekLembagaTerkunci(namaLembaga)
-  const labelPesertaKanan = 'PESERTA TRY OUT TKA 1'
+  const labelPesertaKanan = `${username.trim() ? `${username.trim()} - ` : ''}PESERTA TRY OUT TKA 1`
 
   const masukLayarPenuh = useCallback(() => {
     const docAny = document as Document & {
