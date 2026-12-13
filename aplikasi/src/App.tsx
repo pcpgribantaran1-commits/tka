@@ -9,6 +9,52 @@ const TANGGAL_BINDO_PAKET_1 = '2026-12-14'
 const TANGGAL_MTK_PAKET_1 = '2026-12-15'
 const BATAS_PELANGGARAN_ANTI_CONTEK = 3
 
+function TeksTetap({
+  teks,
+  as: Tag = 'span',
+  style
+}: {
+  teks: string
+  as?: 'h1' | 'strong' | 'small' | 'span' | 'div'
+  style?: React.CSSProperties
+}) {
+  const ref = useRef<HTMLElement | null>(null)
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+
+    if (el.textContent !== teks) {
+      el.textContent = teks
+    }
+
+    const observer = new MutationObserver(() => {
+      if (el.textContent !== teks) {
+        el.textContent = teks
+      }
+    })
+
+    observer.observe(el, {
+      characterData: true,
+      childList: true,
+      subtree: true
+    })
+
+    return () => observer.disconnect()
+  }, [teks])
+
+  return (
+    <Tag
+      ref={ref as any}
+      className="notranslate"
+      translate="no"
+      style={style}
+    >
+      {teks}
+    </Tag>
+  )
+}
+
 function getTanggalWib(): string {
   try {
     const parts = new Intl.DateTimeFormat('en-CA', {
@@ -2163,7 +2209,6 @@ function App() {
   const [lihatInfo, setLihatInfo] = useState(false)
   const [ukuranFont, setUkuranFont] = useState(16)
 
-  // State anti-nyontek (pindah tab / keluar layar saat ujian)
   const [jumlahPelanggaran, setJumlahPelanggaran] = useState(0)
   const [modalPeringatanPelanggaran, setModalPeringatanPelanggaran] = useState<string | null>(null)
   const lockPelanggaranRef = useRef(false)
@@ -2184,6 +2229,23 @@ function App() {
   const infoJadwalAktif = getInfoJadwalMapel(mapel)
   const isLembagaTerkunci = cekLembagaTerkunci(namaLembaga)
   const labelPesertaKanan = 'PESERTA TRY OUT TKA 1'
+
+  const masukLayarPenuh = useCallback(() => {
+    const el = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void
+    }
+    if (document.fullscreenElement) return
+
+    if (el.requestFullscreen) {
+      el.requestFullscreen().catch(() => {})
+    } else if (el.webkitRequestFullscreen) {
+      try {
+        el.webkitRequestFullscreen()
+      } catch {
+        // abaikan jika ditolak browser
+      }
+    }
+  }, [])
 
   const pindahKeNomor = useCallback(
     (targetNomor: number) => {
@@ -2322,7 +2384,6 @@ function App() {
     }
   }, [halaman, mapel, username, namaLembaga, bankSoalAktif, nomorAktif, jawaban, ragu, sisaWaktu, jumlahPelanggaran])
 
-  // Proteksi anti-nyontek: deteksi pindah tab, pindah aplikasi, keluar fullscreen, dan cegah copy/klik kanan saat ujian
   useEffect(() => {
     if (halaman !== 'ujian') return
 
@@ -2365,6 +2426,12 @@ function App() {
       }
     }
 
+    const handleInteraksiLayarPenuh = () => {
+      if (!document.fullscreenElement) {
+        masukLayarPenuh()
+      }
+    }
+
     const handleContextMenu = (e: MouseEvent) => {
       e.preventDefault()
     }
@@ -2382,6 +2449,7 @@ function App() {
     document.addEventListener('visibilitychange', handleVisibilityChange)
     window.addEventListener('blur', handleWindowBlur)
     document.addEventListener('fullscreenchange', handleFullscreenChange)
+    document.addEventListener('pointerdown', handleInteraksiLayarPenuh)
     document.addEventListener('contextmenu', handleContextMenu)
     document.addEventListener('copy', handleCopyOrCut)
     document.addEventListener('cut', handleCopyOrCut)
@@ -2390,11 +2458,12 @@ function App() {
       document.removeEventListener('visibilitychange', handleVisibilityChange)
       window.removeEventListener('blur', handleWindowBlur)
       document.removeEventListener('fullscreenchange', handleFullscreenChange)
+      document.removeEventListener('pointerdown', handleInteraksiLayarPenuh)
       document.removeEventListener('contextmenu', handleContextMenu)
       document.removeEventListener('copy', handleCopyOrCut)
       document.removeEventListener('cut', handleCopyOrCut)
     }
-  }, [halaman])
+  }, [halaman, masukLayarPenuh])
 
   useEffect(() => {
     if (halaman === 'ujian') {
@@ -2713,9 +2782,7 @@ function App() {
       setBankSoalAktif(soalSiap)
     }
 
-    if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(() => {})
-    }
+    masukLayarPenuh()
 
     setJawaban({})
     setRagu([])
@@ -2794,8 +2861,8 @@ function App() {
       <div className="anbk-brand">
         <LogoTutWuri />
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', lineHeight: 1.4 }}>
-          <strong className="notranslate" translate="no">PUSMENDIK</strong>
-          <small className="notranslate" translate="no">APLIKASI TRY OUT TKA 1</small>
+          <TeksTetap as="strong" teks="PUSMENDIK" />
+          <TeksTetap as="small" teks="APLIKASI TRY OUT TKA 1" />
         </div>
       </div>
 
@@ -2804,9 +2871,11 @@ function App() {
           <span style={{ fontSize: '13px', color: '#ffffff', fontWeight: 500 }}>Reviu Hasil Simulasi</span>
         )}
         {peserta && (
-          <span className="notranslate" translate="no" style={{ fontSize: '14px', fontWeight: 500, color: '#ffffff' }}>
-            {labelPesertaKanan}
-          </span>
+          <TeksTetap
+            as="span"
+            teks={labelPesertaKanan}
+            style={{ fontSize: '14px', fontWeight: 500, color: '#ffffff' }}
+          />
         )}
         <span
           title="Simulasi TKA"
@@ -2835,8 +2904,8 @@ function App() {
           <div className="awal-brand">
             <LogoTutWuri />
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', lineHeight: 1.35 }}>
-              <strong className="notranslate" translate="no">PUSMENDIK</strong>
-              <small className="notranslate" translate="no">APLIKASI TRY OUT TKA 1</small>
+              <TeksTetap as="strong" teks="PUSMENDIK" />
+              <TeksTetap as="small" teks="APLIKASI TRY OUT TKA 1" />
             </div>
           </div>
         </header>
@@ -2844,9 +2913,11 @@ function App() {
         <main className="awal-main">
           <div className="awal-card">
             <div className="awal-icon">🎓</div>
-            <h1 className="notranslate" translate="no" style={{ color: '#0f172a', fontWeight: 800 }}>
-              TRY OUT TKA 1
-            </h1>
+            <TeksTetap
+              as="h1"
+              teks="TRY OUT TKA 1"
+              style={{ color: '#0f172a', fontWeight: 800 }}
+            />
             <p className="awal-subtitle">Pilih jenjang dan mata pelajaran untuk memulai simulasi</p>
 
             <div className="awal-group">
@@ -2930,7 +3001,7 @@ function App() {
           </div>
 
           <div className="awal-copyright">
-            Copyright © 2026 <span className="notranslate" translate="no">Pusmendik</span>. All rights reserved.
+            Copyright © 2026 <TeksTetap as="span" teks="Pusmendik" />. All rights reserved.
           </div>
         </main>
       </div>
@@ -3105,7 +3176,9 @@ function App() {
 
               <div className="data-group">
                 <label>Nama Peserta</label>
-                <div className="readonly-value notranslate" translate="no">{labelPesertaKanan}</div>
+                <div className="readonly-value">
+                  <TeksTetap as="span" teks={labelPesertaKanan} />
+                </div>
               </div>
 
               <div className="data-group">
@@ -3592,9 +3665,7 @@ function App() {
               type="button"
               onClick={() => {
                 setModalPeringatanPelanggaran(null)
-                if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
-                  document.documentElement.requestFullscreen().catch(() => {})
-                }
+                masukLayarPenuh()
               }}
               style={{
                 background: '#1d4ed8',
@@ -3627,6 +3698,10 @@ function App() {
 
           <div className="ujian-tools">
             <button onClick={() => setLihatInfo(!lihatInfo)}>INFORMASI SOAL</button>
+
+            <button type="button" onClick={masukLayarPenuh}>
+              ⛶ Layar Penuh
+            </button>
 
             <span
               title="Jumlah terdeteksi pindah tab / keluar layar"
