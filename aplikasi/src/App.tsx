@@ -64,11 +64,8 @@ function cekLembagaTerkunci(namaLembaga: string): boolean {
   return LEMBAGA_TERKUNCI.some(item => item.toUpperCase() === bersih)
 }
 
-function bersihkanNamaTampil(raw?: string): string {
-  return String(raw || '')
-    .replace(/\s*-\s*PESERTA\s+(TRY\s*OUT|COBA)\s+TKA\s*1\s*$/i, '')
-    .replace(/\s+/g, ' ')
-    .trim()
+function bersihkanNamaTampil(_raw?: string): string {
+  return ''
 }
 
 const NOMOR_BINDO_GAMBAR_SCROLL_PENUH = [20, 24, 26, 29, 30, 31, 32, 33, 34, 35]
@@ -2116,15 +2113,7 @@ function App() {
   const jenisValid = jenjangValid && jenis === 'Mata Pelajaran Wajib'
   const mapelValid = jenisValid && MAPEL_TERSEDIA.includes(mapel)
   const isLembagaTerkunci = cekLembagaTerkunci(namaLembaga)
-
-  const namaTampilBersih =
-    bersihkanNamaTampil(namaPeserta) ||
-    bersihkanNamaTampil(namaPesertaManual) ||
-    bersihkanNamaTampil(username)
-
-  const identitasPeserta = namaTampilBersih
-    ? `${namaTampilBersih} - PESERTA TRY OUT TKA 1`
-    : ''
+  const labelPesertaKanan = 'PESERTA TRY OUT TKA 1'
 
   const pindahKeNomor = useCallback(
     (targetNomor: number) => {
@@ -2179,7 +2168,6 @@ function App() {
     return () => window.removeEventListener('online', handleOnline)
   }, [prosesAntreanNilai])
 
-  // Pemulihan otomatis saat halaman dibuka kembali setelah padam / refresh di tengah ujian
   useEffect(() => {
     try {
       const rawSesi = localStorage.getItem(KEY_SESI_UJIAN)
@@ -2213,14 +2201,11 @@ function App() {
         Math.max(Number(tersimpan.nomorAktif) || 1, 1),
         soalDinormalkan.length
       )
-      const namaPulih =
-        bersihkanNamaTampil(tersimpan.namaPeserta) ||
-        bersihkanNamaTampil(tersimpan.username)
 
       setMapel(tersimpan.mapel || '')
-      setUsername(bersihkanNamaTampil(tersimpan.username))
-      setNamaPeserta(namaPulih)
-      setNamaPesertaManual(namaPulih)
+      setUsername(tersimpan.username || '')
+      setNamaPeserta('PESERTA TRY OUT TKA 1')
+      setNamaPesertaManual('')
       setNamaLembaga(tersimpan.namaLembaga || '')
       setBankSoalAktif(soalDinormalkan)
       setNomorAktif(nomorPulih)
@@ -2238,7 +2223,6 @@ function App() {
     }
   }, [])
 
-  // Simpan progres nomor aktif, jawaban, ragu, dan sisa waktu selama ujian berlangsung
   useEffect(() => {
     if (halaman !== 'ujian' || bankSoalAktif.length === 0) return
     const nomorAman = Math.min(Math.max(nomorAktif, 1), bankSoalAktif.length)
@@ -2248,7 +2232,7 @@ function App() {
         JSON.stringify({
           mapel,
           username,
-          namaPeserta: namaTampilBersih,
+          namaPeserta: 'PESERTA TRY OUT TKA 1',
           namaLembaga,
           bankSoalAktif,
           nomorAktif: nomorAman,
@@ -2260,7 +2244,7 @@ function App() {
     } catch {
       // abaikan jika storage penuh
     }
-  }, [halaman, mapel, username, namaTampilBersih, namaLembaga, bankSoalAktif, nomorAktif, jawaban, ragu, sisaWaktu])
+  }, [halaman, mapel, username, namaLembaga, bankSoalAktif, nomorAktif, jawaban, ragu, sisaWaktu])
 
   useEffect(() => {
     if (halaman === 'ujian') {
@@ -2323,11 +2307,7 @@ function App() {
     if (soalMapel.length > 0) {
       setBankSoalAktif(soalMapel)
     }
-    const namaRekaman =
-      bersihkanNamaTampil(rekaman.namaPeserta) ||
-      bersihkanNamaTampil(namaPesertaManual) ||
-      bersihkanNamaTampil(username)
-    setNamaPeserta(namaRekaman)
+    setNamaPeserta('PESERTA TRY OUT TKA 1')
     setJawaban(rekaman.jawaban || {})
     setPesanSudahSelesai(
       `Mata pelajaran "${rekaman.mapel}" sudah Anda kerjakan (1 kali pengerjaan). Pengerjaan ulang tidak diperbolehkan.`
@@ -2352,10 +2332,7 @@ function App() {
       Math.max(0, Math.round((totalPoinMentah / maxPoinTotal) * 100))
     )
 
-    const namaFinal =
-      bersihkanNamaTampil(namaPeserta) ||
-      bersihkanNamaTampil(namaPesertaManual) ||
-      bersihkanNamaTampil(username)
+    const namaFinal = namaPesertaManual.trim() || 'PESERTA TRY OUT TKA 1'
 
     const payload: PayloadNilai = {
       namaPeserta: namaFinal,
@@ -2493,7 +2470,7 @@ function App() {
     setUsername(userBersih)
     setPassword(passBersih)
     setNamaLembaga(lembagaBersih)
-    setNamaPeserta('')
+    setNamaPeserta('PESERTA TRY OUT TKA 1')
     setNamaPesertaManual('')
     const tBaru = buatToken()
     setToken(tBaru)
@@ -2514,7 +2491,7 @@ function App() {
       return
     }
 
-    const namaManualBersih = bersihkanNamaTampil(namaPesertaManual)
+    const namaManualBersih = namaPesertaManual.trim()
     if (!namaManualBersih) {
       alert('Silakan tulis Nama Peserta secara manual terlebih dahulu.')
       return
@@ -2531,7 +2508,7 @@ function App() {
       return
     }
 
-    setNamaPeserta(namaManualBersih)
+    setNamaPeserta('PESERTA TRY OUT TKA 1')
 
     const bankSoalFinal = susunSoalBerdasarkanMapel(mapel)
     if (bankSoalFinal.length === 0) {
@@ -2551,16 +2528,14 @@ function App() {
       return
     }
 
-    const namaFix =
-      bersihkanNamaTampil(namaPeserta) ||
-      bersihkanNamaTampil(namaPesertaManual) ||
-      bersihkanNamaTampil(username)
+    setNamaPeserta('PESERTA TRY OUT TKA 1')
 
-    if (namaFix) {
-      setNamaPeserta(namaFix)
-    }
-
-    const sudahSelesai = cariRekamanSelesai(username, namaLembaga, namaFix, mapel)
+    const sudahSelesai = cariRekamanSelesai(
+      username,
+      namaLembaga,
+      namaPesertaManual.trim() || 'PESERTA TRY OUT TKA 1',
+      mapel
+    )
     if (sudahSelesai) {
       alihkanKeSudahSelesai(sudahSelesai)
       return
@@ -2630,10 +2605,6 @@ function App() {
     </div>
   )
 
-  const labelPesertaKanan = namaTampilBersih
-    ? `${namaTampilBersih} - PESERTA TRY OUT TKA 1`
-    : ''
-
   const Header = ({ peserta = false, reviu = false }: { peserta?: boolean; reviu?: boolean }) => (
     <header
       className={`anbk-header ${peserta ? 'header-peserta-mode' : ''}`}
@@ -2660,7 +2631,7 @@ function App() {
         {reviu && (
           <span style={{ fontSize: '13px', color: '#ffffff', fontWeight: 500 }}>Reviu Hasil Simulasi</span>
         )}
-        {peserta && labelPesertaKanan && (
+        {peserta && (
           <span style={{ fontSize: '14px', fontWeight: 500, color: '#ffffff' }}>
             {labelPesertaKanan}
           </span>
@@ -2939,7 +2910,7 @@ function App() {
 
               <div className="data-group">
                 <label>Nama Peserta</label>
-                <div className="readonly-value">{identitasPeserta}</div>
+                <div className="readonly-value">{labelPesertaKanan}</div>
               </div>
 
               <div className="data-group">
