@@ -64,10 +64,6 @@ function cekLembagaTerkunci(namaLembaga: string): boolean {
   return LEMBAGA_TERKUNCI.some(item => item.toUpperCase() === bersih)
 }
 
-function bersihkanNamaTampil(_raw?: string): string {
-  return ''
-}
-
 const NOMOR_BINDO_GAMBAR_SCROLL_PENUH = [20, 24, 26, 29, 30, 31, 32, 33, 34, 35]
 
 function GambarSoal({
@@ -1607,7 +1603,7 @@ const BANK_SOAL_MATEMATIKA_PAKET_1: Omit<DataSoal, 'nomor'>[] = [
       { kode: 'C', teks: 'c. kurang dari 1.000 m' },
       { kode: 'D', teks: 'd. lebih dari 1.500 m' }
     ],
-    kunciKodePg: 'A',
+    kunciKodePg: 'D',
     kunciText: '',
     kunciTeksReviu: ''
   },
@@ -1932,7 +1928,7 @@ const BANK_SOAL_MATEMATIKA_PAKET_1: Omit<DataSoal, 'nomor'>[] = [
       { kode: 'C', teks: 'c. panjang meja yang akan dibuat Pak Arga lebih dari 200 cm' },
       { kode: 'D', teks: 'd. Pak Arga akan membuat meja dengan panjang 260 cm' }
     ],
-    kunciKodePg: 'A',
+    kunciKodePg: 'B',
     kunciText: '',
     kunciTeksReviu: ''
   },
@@ -2078,7 +2074,6 @@ function App() {
   const [showPassword, setShowPassword] = useState(false)
   const [errorLogin, setErrorLogin] = useState('')
 
-  const [namaPeserta, setNamaPeserta] = useState('')
   const [namaPesertaManual, setNamaPesertaManual] = useState('')
   const [lockAutofillNama, setLockAutofillNama] = useState(false)
   const [jenisKelamin, setJenisKelamin] = useState('')
@@ -2204,7 +2199,6 @@ function App() {
 
       setMapel(tersimpan.mapel || '')
       setUsername(tersimpan.username || '')
-      setNamaPeserta('PESERTA TRY OUT TKA 1')
       setNamaPesertaManual('')
       setNamaLembaga(tersimpan.namaLembaga || '')
       setBankSoalAktif(soalDinormalkan)
@@ -2276,7 +2270,6 @@ function App() {
     setErrorLogin('')
     setPesanSudahSelesai('')
 
-    setNamaPeserta('')
     setNamaPesertaManual('')
     setLockAutofillNama(false)
     setJenisKelamin('')
@@ -2307,7 +2300,6 @@ function App() {
     if (soalMapel.length > 0) {
       setBankSoalAktif(soalMapel)
     }
-    setNamaPeserta('PESERTA TRY OUT TKA 1')
     setJawaban(rekaman.jawaban || {})
     setPesanSudahSelesai(
       `Mata pelajaran "${rekaman.mapel}" sudah Anda kerjakan (1 kali pengerjaan). Pengerjaan ulang tidak diperbolehkan.`
@@ -2470,7 +2462,6 @@ function App() {
     setUsername(userBersih)
     setPassword(passBersih)
     setNamaLembaga(lembagaBersih)
-    setNamaPeserta('PESERTA TRY OUT TKA 1')
     setNamaPesertaManual('')
     const tBaru = buatToken()
     setToken(tBaru)
@@ -2508,8 +2499,6 @@ function App() {
       return
     }
 
-    setNamaPeserta('PESERTA TRY OUT TKA 1')
-
     const bankSoalFinal = susunSoalBerdasarkanMapel(mapel)
     if (bankSoalFinal.length === 0) {
       alert('Soal belum tersedia untuk mata pelajaran ini.')
@@ -2527,8 +2516,6 @@ function App() {
       setHalaman('login')
       return
     }
-
-    setNamaPeserta('PESERTA TRY OUT TKA 1')
 
     const sudahSelesai = cariRekamanSelesai(
       username,
