@@ -64,6 +64,13 @@ function cekLembagaTerkunci(namaLembaga: string): boolean {
   return LEMBAGA_TERKUNCI.some(item => item.toUpperCase() === bersih)
 }
 
+function bersihkanNamaTampil(raw?: string): string {
+  return String(raw || '')
+    .replace(/\s*-\s*PESERTA\s+(TRY\s*OUT|COBA)\s+TKA\s*1\s*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 const NOMOR_BINDO_GAMBAR_SCROLL_PENUH = [20, 24, 26, 29, 30, 31, 32, 33, 34, 35]
 
 function GambarSoal({
@@ -2062,6 +2069,7 @@ function App() {
   const [sedangMengirim, setSedangMengirim] = useState(false)
   const [pesanSudahSelesai, setPesanSudahSelesai] = useState('')
   const bacaanRef = useRef<HTMLDivElement | null>(null)
+  const pertanyaanRef = useRef<HTMLDivElement | null>(null)
 
   const [jenjang, setJenjang] = useState('SD/MI/Sederajat')
   const [jenis, setJenis] = useState('Mata Pelajaran Wajib')
@@ -2109,7 +2117,27 @@ function App() {
   const mapelValid = jenisValid && MAPEL_TERSEDIA.includes(mapel)
   const isLembagaTerkunci = cekLembagaTerkunci(namaLembaga)
 
-  const identitasPeserta = `${username} - PESERTA TRY OUT TKA 1`
+  const namaTampilBersih =
+    bersihkanNamaTampil(namaPeserta) ||
+    bersihkanNamaTampil(namaPesertaManual) ||
+    bersihkanNamaTampil(username)
+
+  const identitasPeserta = namaTampilBersih
+    ? `${namaTampilBersih} - PESERTA TRY OUT TKA 1`
+    : ''
+
+  const pindahKeNomor = useCallback(
+    (targetNomor: number) => {
+      const total = bankSoalAktif.length > 0 ? bankSoalAktif.length : 30
+      const aman = Math.min(Math.max(Math.round(targetNomor), 1), total)
+      setNomorAktif(aman)
+      requestAnimationFrame(() => {
+        if (bacaanRef.current) bacaanRef.current.scrollTop = 0
+        if (pertanyaanRef.current) pertanyaanRef.current.scrollTop = 0
+      })
+    },
+    [bankSoalAktif.length]
+  )
 
   const kirimPayloadKeAppsScript = useCallback((payload: PayloadNilai) => {
     const controller = new AbortController()
@@ -2177,18 +2205,25 @@ function App() {
         return
       }
 
-      setMapel(tersimpan.mapel || '')
-      setUsername(tersimpan.username || '')
-      setNamaPeserta(tersimpan.namaPeserta || '')
-      setNamaPesertaManual(tersimpan.namaPeserta || '')
-      setNamaLembaga(tersimpan.namaLembaga || '')
-      setBankSoalAktif(tersimpan.bankSoalAktif)
-      setNomorAktif(
-        Math.min(
-          Math.max(Number(tersimpan.nomorAktif) || 1, 1),
-          tersimpan.bankSoalAktif.length
-        )
+      const soalDinormalkan: DataSoal[] = tersimpan.bankSoalAktif.map((item: DataSoal, idx: number) => ({
+        ...item,
+        nomor: idx + 1
+      }))
+      const nomorPulih = Math.min(
+        Math.max(Number(tersimpan.nomorAktif) || 1, 1),
+        soalDinormalkan.length
       )
+      const namaPulih =
+        bersihkanNamaTampil(tersimpan.namaPeserta) ||
+        bersihkanNamaTampil(tersimpan.username)
+
+      setMapel(tersimpan.mapel || '')
+      setUsername(bersihkanNamaTampil(tersimpan.username))
+      setNamaPeserta(namaPulih)
+      setNamaPesertaManual(namaPulih)
+      setNamaLembaga(tersimpan.namaLembaga || '')
+      setBankSoalAktif(soalDinormalkan)
+      setNomorAktif(nomorPulih)
       setJawaban(tersimpan.jawaban || {})
       setRagu(Array.isArray(tersimpan.ragu) ? tersimpan.ragu : [])
       setSisaWaktu(
@@ -2206,16 +2241,17 @@ function App() {
   // Simpan progres nomor aktif, jawaban, ragu, dan sisa waktu selama ujian berlangsung
   useEffect(() => {
     if (halaman !== 'ujian' || bankSoalAktif.length === 0) return
+    const nomorAman = Math.min(Math.max(nomorAktif, 1), bankSoalAktif.length)
     try {
       localStorage.setItem(
         KEY_SESI_UJIAN,
         JSON.stringify({
           mapel,
           username,
-          namaPeserta,
+          namaPeserta: namaTampilBersih,
           namaLembaga,
           bankSoalAktif,
-          nomorAktif,
+          nomorAktif: nomorAman,
           jawaban,
           ragu,
           sisaWaktu
@@ -2224,11 +2260,12 @@ function App() {
     } catch {
       // abaikan jika storage penuh
     }
-  }, [halaman, mapel, username, namaPeserta, namaLembaga, bankSoalAktif, nomorAktif, jawaban, ragu, sisaWaktu])
+  }, [halaman, mapel, username, namaTampilBersih, namaLembaga, bankSoalAktif, nomorAktif, jawaban, ragu, sisaWaktu])
 
   useEffect(() => {
-    if (halaman === 'ujian' && bacaanRef.current) {
-      bacaanRef.current.scrollTop = 0
+    if (halaman === 'ujian') {
+      if (bacaanRef.current) bacaanRef.current.scrollTop = 0
+      if (pertanyaanRef.current) pertanyaanRef.current.scrollTop = 0
     }
   }, [halaman, nomorAktif, mapel])
 
@@ -2286,7 +2323,11 @@ function App() {
     if (soalMapel.length > 0) {
       setBankSoalAktif(soalMapel)
     }
-    setNamaPeserta(rekaman.namaPeserta || namaPesertaManual.trim() || username.trim())
+    const namaRekaman =
+      bersihkanNamaTampil(rekaman.namaPeserta) ||
+      bersihkanNamaTampil(namaPesertaManual) ||
+      bersihkanNamaTampil(username)
+    setNamaPeserta(namaRekaman)
     setJawaban(rekaman.jawaban || {})
     setPesanSudahSelesai(
       `Mata pelajaran "${rekaman.mapel}" sudah Anda kerjakan (1 kali pengerjaan). Pengerjaan ulang tidak diperbolehkan.`
@@ -2311,7 +2352,11 @@ function App() {
       Math.max(0, Math.round((totalPoinMentah / maxPoinTotal) * 100))
     )
 
-    const namaFinal = namaPeserta.trim() || namaPesertaManual.trim() || username.trim()
+    const namaFinal =
+      bersihkanNamaTampil(namaPeserta) ||
+      bersihkanNamaTampil(namaPesertaManual) ||
+      bersihkanNamaTampil(username)
+
     const payload: PayloadNilai = {
       namaPeserta: namaFinal,
       username: username.trim(),
@@ -2469,7 +2514,7 @@ function App() {
       return
     }
 
-    const namaManualBersih = namaPesertaManual.trim()
+    const namaManualBersih = bersihkanNamaTampil(namaPesertaManual)
     if (!namaManualBersih) {
       alert('Silakan tulis Nama Peserta secara manual terlebih dahulu.')
       return
@@ -2495,6 +2540,7 @@ function App() {
     }
 
     setBankSoalAktif(bankSoalFinal)
+    setNomorAktif(1)
     setHalaman('konfirmasiTes')
   }
 
@@ -2505,10 +2551,25 @@ function App() {
       return
     }
 
-    const sudahSelesai = cariRekamanSelesai(username, namaLembaga, namaPeserta, mapel)
+    const namaFix =
+      bersihkanNamaTampil(namaPeserta) ||
+      bersihkanNamaTampil(namaPesertaManual) ||
+      bersihkanNamaTampil(username)
+
+    if (namaFix) {
+      setNamaPeserta(namaFix)
+    }
+
+    const sudahSelesai = cariRekamanSelesai(username, namaLembaga, namaFix, mapel)
     if (sudahSelesai) {
       alihkanKeSudahSelesai(sudahSelesai)
       return
+    }
+
+    const soalSiap =
+      bankSoalAktif.length > 0 ? bankSoalAktif : susunSoalBerdasarkanMapel(mapel)
+    if (soalSiap.length > 0) {
+      setBankSoalAktif(soalSiap)
     }
 
     setJawaban({})
@@ -2544,10 +2605,13 @@ function App() {
   }
 
   const tandaiRagu = () => {
+    const nomorAman = bankSoalAktif.length > 0
+      ? Math.min(Math.max(nomorAktif, 1), bankSoalAktif.length)
+      : nomorAktif
     setRagu(lama =>
-      lama.includes(nomorAktif)
-        ? lama.filter(n => n !== nomorAktif)
-        : [...lama, nomorAktif]
+      lama.includes(nomorAman)
+        ? lama.filter(n => n !== nomorAman)
+        : [...lama, nomorAman]
     )
   }
 
@@ -2566,13 +2630,9 @@ function App() {
     </div>
   )
 
-  const labelPesertaKanan = namaPeserta.trim()
-    ? `${namaPeserta.trim()} - PESERTA TRY OUT TKA 1`
-    : namaPesertaManual.trim()
-      ? `${namaPesertaManual.trim()} - PESERTA TRY OUT TKA 1`
-      : username.trim()
-        ? `${username.trim()} - PESERTA TRY OUT TKA 1`
-        : ''
+  const labelPesertaKanan = namaTampilBersih
+    ? `${namaTampilBersih} - PESERTA TRY OUT TKA 1`
+    : ''
 
   const Header = ({ peserta = false, reviu = false }: { peserta?: boolean; reviu?: boolean }) => (
     <header
@@ -3257,8 +3317,12 @@ function App() {
     )
   }
 
-  const daftarNomorAktif = Array.from({ length: bankSoalAktif.length || 1 }, (_, i) => i + 1)
-  const soalAktif = bankSoalAktif[nomorAktif - 1] || bankSoalAktif[0]
+  const totalSoalAktif = bankSoalAktif.length > 0 ? bankSoalAktif.length : 1
+  const indeksSoalAman = Math.min(Math.max(nomorAktif - 1, 0), totalSoalAktif - 1)
+  const soalAktif = bankSoalAktif[indeksSoalAman] || bankSoalAktif[0]
+  const nomorTampilSoal = soalAktif?.nomor ?? indeksSoalAman + 1
+  const daftarNomorAktif = Array.from({ length: totalSoalAktif }, (_, i) => i + 1)
+
   const isBindo = mapel === 'Bahasa Indonesia - SD Sederajat (Paket 1)'
   const isMtkKelas6 = mapel === 'Matematika - SD Sederajat (Paket 1)'
   const isSepatuAdikGroup = Boolean(isBindo && soalAktif && [7, 8, 9, 10].includes(soalAktif.nomorAsli))
@@ -3302,7 +3366,7 @@ function App() {
       <main className="lembar-ujian">
         <div className="ujian-top">
           <div className="judul-soal-area">
-            <strong>Soal nomor {nomorAktif}</strong>
+            <strong>Soal nomor {nomorTampilSoal}</strong>
 
             <div className="pengatur-font">
               <span>Ukuran font soal:</span>
@@ -3347,12 +3411,12 @@ function App() {
                 <button
                   key={n}
                   className={`
-                    ${nomorAktif === n ? 'aktif' : ''}
+                    ${nomorTampilSoal === n ? 'aktif' : ''}
                     ${jawaban[n] !== undefined ? 'terjawab' : ''}
                     ${ragu.includes(n) ? 'ditandai-ragu' : ''}
                   `}
                   onClick={() => {
-                    setNomorAktif(n)
+                    pindahKeNomor(n)
                     setLihatDaftar(false)
                   }}
                 >
@@ -3366,7 +3430,11 @@ function App() {
         <div className="ujian-mapel">{mapel}</div>
 
         {soalAktif && (
-          <div className="area-soal" style={{ fontSize: ukuranFontSeragam }}>
+          <div
+            key={`soal-${mapel}-${nomorTampilSoal}-${soalAktif.nomorAsli}`}
+            className="area-soal"
+            style={{ fontSize: ukuranFontSeragam }}
+          >
             <div
               ref={bacaanRef}
               className="bacaan-soal"
@@ -3529,7 +3597,7 @@ function App() {
               {soalAktif.bacaanGambar && (
                 <GambarSoal
                   srcRaw={soalAktif.bacaanGambar}
-                  alt={`Ilustrasi Soal ${soalAktif.nomor}`}
+                  alt={`Ilustrasi Soal ${nomorTampilSoal}`}
                   nomorAsli={soalAktif.nomorAsli}
                   isMtk={isMtkKelas6}
                   isBindoGambar1to4={isBindoGambar1to4}
@@ -3568,6 +3636,7 @@ function App() {
             </div>
 
             <div
+              ref={pertanyaanRef}
               className="pertanyaan-soal"
               style={{
                 fontSize: ukuranFontSeragam,
@@ -3634,15 +3703,15 @@ function App() {
                   >
                     <input
                       type="radio"
-                      name={`soal-${soalAktif.nomor}`}
-                      checked={jawaban[soalAktif.nomor] === item.kode}
-                      onChange={() => pilihJawaban(soalAktif.nomor, item.kode)}
+                      name={`soal-${nomorTampilSoal}`}
+                      checked={jawaban[nomorTampilSoal] === item.kode}
+                      onChange={() => pilihJawaban(nomorTampilSoal, item.kode)}
                       style={{ marginTop: item.gambar ? '4px' : undefined }}
                     />
                     <span style={{ fontSize: '1em', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                       <span style={{ fontSize: '1em' }}>{item.teks}</span>
                       {item.gambar && (
-                        <GambarOpsi srcRaw={item.gambar} alt={`Opsi ${item.kode} Soal ${soalAktif.nomor}`} />
+                        <GambarOpsi srcRaw={item.gambar} alt={`Opsi ${item.kode} Soal ${nomorTampilSoal}`} />
                       )}
                     </span>
                   </label>
@@ -3664,14 +3733,14 @@ function App() {
                   >
                     <input
                       type="checkbox"
-                      checked={(jawaban[soalAktif.nomor] || []).includes(item.kode)}
-                      onChange={() => pilihJawabanKompleks(soalAktif.nomor, item.kode)}
+                      checked={(jawaban[nomorTampilSoal] || []).includes(item.kode)}
+                      onChange={() => pilihJawabanKompleks(nomorTampilSoal, item.kode)}
                       style={{ marginTop: item.gambar ? '4px' : undefined }}
                     />
                     <span style={{ fontSize: '1em', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                       <span style={{ fontSize: '1em' }}>{item.teks}</span>
                       {item.gambar && (
-                        <GambarOpsi srcRaw={item.gambar} alt={`Opsi ${item.kode} Soal ${soalAktif.nomor}`} />
+                        <GambarOpsi srcRaw={item.gambar} alt={`Opsi ${item.kode} Soal ${nomorTampilSoal}`} />
                       )}
                     </span>
                   </label>
@@ -3699,17 +3768,17 @@ function App() {
                           <label>
                             <input
                               type="radio"
-                              name={`soal${soalAktif.nomor}-${i + 1}`}
-                              checked={jawaban[soalAktif.nomor]?.[i + 1] === kolom1}
-                              onChange={() => pilihBaris(soalAktif.nomor, i + 1, kolom1)}
+                              name={`soal${nomorTampilSoal}-${i + 1}`}
+                              checked={jawaban[nomorTampilSoal]?.[i + 1] === kolom1}
+                              onChange={() => pilihBaris(nomorTampilSoal, i + 1, kolom1)}
                             />
                           </label>
                           <label>
                             <input
                               type="radio"
-                              name={`soal${soalAktif.nomor}-${i + 1}`}
-                              checked={jawaban[soalAktif.nomor]?.[i + 1] === kolom2}
-                              onChange={() => pilihBaris(soalAktif.nomor, i + 1, kolom2)}
+                              name={`soal${nomorTampilSoal}-${i + 1}`}
+                              checked={jawaban[nomorTampilSoal]?.[i + 1] === kolom2}
+                              onChange={() => pilihBaris(nomorTampilSoal, i + 1, kolom2)}
                             />
                           </label>
                         </div>
@@ -3722,17 +3791,17 @@ function App() {
                 soalAktif.kolomKiri &&
                 soalAktif.kolomKanan && (
                   <PanelMenjodohkanTarikGaris
-                    nomorSoal={soalAktif.nomor}
+                    nomorSoal={nomorTampilSoal}
                     kolomKiri={soalAktif.kolomKiri}
                     kolomKanan={soalAktif.kolomKanan}
-                    nilaiJawaban={jawaban[soalAktif.nomor]}
+                    nilaiJawaban={jawaban[nomorTampilSoal]}
                     onPilihPasangan={(barisKiri, kodeKanan) => {
                       if (!kodeKanan) {
-                        const salinan = { ...(jawaban[soalAktif.nomor] || {}) }
+                        const salinan = { ...(jawaban[nomorTampilSoal] || {}) }
                         delete salinan[barisKiri]
-                        pilihJawaban(soalAktif.nomor, salinan)
+                        pilihJawaban(nomorTampilSoal, salinan)
                       } else {
-                        pilihBaris(soalAktif.nomor, barisKiri, kodeKanan)
+                        pilihBaris(nomorTampilSoal, barisKiri, kodeKanan)
                       }
                     }}
                   />
@@ -3743,8 +3812,8 @@ function App() {
                   className="isian-jawaban"
                   type="text"
                   placeholder="Ketik jawaban di sini..."
-                  value={jawaban[soalAktif.nomor] || ''}
-                  onChange={e => pilihJawaban(soalAktif.nomor, e.target.value)}
+                  value={jawaban[nomorTampilSoal] || ''}
+                  onChange={e => pilihJawaban(nomorTampilSoal, e.target.value)}
                   style={{ fontSize: '1em' }}
                 />
               )}
@@ -3755,8 +3824,8 @@ function App() {
                   rows={5}
                   style={{ width: '100%', resize: 'vertical', padding: '12px', fontSize: '1em' }}
                   placeholder="Ketik jawaban di sini..."
-                  value={jawaban[soalAktif.nomor] || ''}
-                  onChange={e => pilihJawaban(soalAktif.nomor, e.target.value)}
+                  value={jawaban[nomorTampilSoal] || ''}
+                  onChange={e => pilihJawaban(nomorTampilSoal, e.target.value)}
                 />
               )}
             </div>
@@ -3766,23 +3835,23 @@ function App() {
         <div className="navigasi-ujian">
           <button
             className="tombol-sebelumnya"
-            disabled={nomorAktif === 1}
-            onClick={() => setNomorAktif(n => n - 1)}
+            disabled={nomorTampilSoal <= 1}
+            onClick={() => pindahKeNomor(nomorTampilSoal - 1)}
           >
             ◀ Soal sebelumnya
           </button>
 
           <button
-            className={`tombol-ragu ${ragu.includes(nomorAktif) ? 'ragu-aktif' : ''}`}
+            className={`tombol-ragu ${ragu.includes(nomorTampilSoal) ? 'ragu-aktif' : ''}`}
             onClick={tandaiRagu}
           >
-            □ {ragu.includes(nomorAktif) ? 'Hapus Ragu-ragu' : 'Ragu-ragu'}
+            □ {ragu.includes(nomorTampilSoal) ? 'Hapus Ragu-ragu' : 'Ragu-ragu'}
           </button>
 
-          {nomorAktif < daftarNomorAktif.length ? (
+          {nomorTampilSoal < daftarNomorAktif.length ? (
             <button
               className="tombol-berikutnya"
-              onClick={() => setNomorAktif(n => n + 1)}
+              onClick={() => pindahKeNomor(nomorTampilSoal + 1)}
             >
               Soal berikutnya ▶
             </button>
