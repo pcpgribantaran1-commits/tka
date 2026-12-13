@@ -5,8 +5,8 @@ function buatToken() {
   return Math.random().toString(36).substring(2, 8).toUpperCase()
 }
 
-const TANGGAL_BINDO_PAKET_1 = '2026-12-14'
-const TANGGAL_MTK_PAKET_1 = '2026-12-15'
+const TANGGAL_BINDO_PAKET_1 = '2026-12-13'
+const TANGGAL_MTK_PAKET_1 = '2026-12-13'
 const BATAS_PELANGGARAN_ANTI_CONTEK = 3
 
 function TeksTetap({
@@ -90,7 +90,7 @@ function getInfoJadwalMapel(namaMapel: string): {
   const hariIniWib = getTanggalWib()
 
   if (namaMapel === 'Bahasa Indonesia - SD Sederajat (Paket 1)') {
-    const labelTanggal = '14 Desember 2026'
+    const labelTanggal = '13 Desember 2026'
     const diizinkan = hariIniWib === TANGGAL_BINDO_PAKET_1
     return {
       diizinkan,
@@ -101,7 +101,7 @@ function getInfoJadwalMapel(namaMapel: string): {
   }
 
   if (namaMapel === 'Matematika - SD Sederajat (Paket 1)') {
-    const labelTanggal = '15 Desember 2026'
+    const labelTanggal = '13 Desember 2026'
     const diizinkan = hariIniWib === TANGGAL_MTK_PAKET_1
     return {
       diizinkan,
