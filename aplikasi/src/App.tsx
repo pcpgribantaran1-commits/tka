@@ -7,7 +7,6 @@ function buatToken() {
 
 const TANGGAL_BINDO_PAKET_1 = '2026-12-13'
 const TANGGAL_MTK_PAKET_1 = '2026-12-13'
-const BATAS_PELANGGARAN_ANTI_CONTEK = 3
 
 function TeksTetap({
   teks,
@@ -300,7 +299,6 @@ interface PayloadNilai {
   skor: number
   jawaban: Jawaban
   waktuKirim?: string
-  jumlahPelanggaran?: number
 }
 
 interface RekamanSelesai {
@@ -2210,9 +2208,6 @@ function App() {
   const [ukuranFont, setUkuranFont] = useState(16)
 
   const [isFullscreenAktif, setIsFullscreenAktif] = useState(false)
-  const [jumlahPelanggaran, setJumlahPelanggaran] = useState(0)
-  const [modalPeringatanPelanggaran, setModalPeringatanPelanggaran] = useState<string | null>(null)
-  const lockPelanggaranRef = useRef(false)
 
   const [waktuTes] = useState(() =>
     new Date().toLocaleString('id-ID', {
@@ -2380,7 +2375,6 @@ function App() {
           ? tersimpan.sisaWaktu
           : 75 * 60
       )
-      setJumlahPelanggaran(Number(tersimpan.jumlahPelanggaran) || 0)
       setPesanSudahSelesai('')
       setHalaman('ujian')
     } catch {
@@ -2389,117 +2383,38 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (halaman !== 'ujian' || bankSoalAktif.length === 0) return
+    if ((halaman !== 'ujian' && halaman !== 'konfirmasiSelesai') || bankSoalAktif.length === 0) return
     const nomorAman = Math.min(Math.max(nomorAktif, 1), bankSoalAktif.length)
-    try {
-      localStorage.setItem(
-        KEY_SESI_UJIAN,
-        JSON.stringify({
-          mapel,
-          username,
-          namaPeserta: 'PESERTA TRY OUT TKA 1',
-          namaLembaga,
-          bankSoalAktif,
-          nomorAktif: nomorAman,
-          jawaban,
-          ragu,
-          sisaWaktu,
-          jumlahPelanggaran
-        })
-      )
-    } catch {
-      // abaikan jika storage penuh
-    }
-  }, [halaman, mapel, username, namaLembaga, bankSoalAktif, nomorAktif, jawaban, ragu, sisaWaktu, jumlahPelanggaran])
-
-  useEffect(() => {
-    if (halaman !== 'ujian') return
-
-    const catatPelanggaran = (alasan: string) => {
-      if (lockPelanggaranRef.current) return
-      lockPelanggaranRef.current = true
-      window.setTimeout(() => {
-        lockPelanggaranRef.current = false
-      }, 900)
-
-      setJumlahPelanggaran(prev => {
-        const totalBaru = prev + 1
-        if (totalBaru >= BATAS_PELANGGARAN_ANTI_CONTEK) {
-          setModalPeringatanPelanggaran(
-            `Batas pengawasan terlampaui (${totalBaru}/${BATAS_PELANGGARAN_ANTI_CONTEK} kali keluar/pindah layar karena ${alasan}). Sesi ujian diarahkan ke konfirmasi penyelesaian.`
-          )
-          setHalaman('konfirmasiSelesai')
-        } else {
-          setModalPeringatanPelanggaran(
-            `Peringatan Anti-Nyontek (${totalBaru}/${BATAS_PELANGGARAN_ANTI_CONTEK}): Terdeteksi ${alasan}. Jangan membuka tab atau aplikasi lain selama ujian berlangsung!`
-          )
-        }
-        return totalBaru
-      })
-    }
-
-    const handleVisibilityChange = () => {
-      if (document.hidden) {
-        catatPelanggaran('berpindah tab atau meminimalkan halaman ujian')
+    const simpanSesiLokal = () => {
+      try {
+        localStorage.setItem(
+          KEY_SESI_UJIAN,
+          JSON.stringify({
+            mapel,
+            username,
+            namaPeserta: 'PESERTA TRY OUT TKA 1',
+            namaLembaga,
+            bankSoalAktif,
+            nomorAktif: nomorAman,
+            jawaban,
+            ragu,
+            sisaWaktu,
+          })
+        )
+      } catch {
+        // abaikan jika storage penuh
       }
     }
 
-    const handleWindowBlur = () => {
-      catatPelanggaran('keluar dari jendela aplikasi ujian')
-    }
-
-    const handleFullscreenChange = () => {
-      const docAny = document as Document & {
-        webkitFullscreenElement?: Element | null
-      }
-      if (!document.fullscreenElement && !docAny.webkitFullscreenElement) {
-        catatPelanggaran('keluar dari mode layar penuh (fullscreen)')
-      }
-    }
-
-    const handleInteraksiLayarPenuh = () => {
-      const docAny = document as Document & {
-        webkitFullscreenElement?: Element | null
-      }
-      if (!document.fullscreenElement && !docAny.webkitFullscreenElement) {
-        masukLayarPenuh()
-      }
-    }
-
-    const handleContextMenu = (e: MouseEvent) => {
-      e.preventDefault()
-    }
-
-    const handleCopyOrCut = (e: ClipboardEvent) => {
-      const target = e.target as HTMLElement | null
-      const sedangMengetikJawaban =
-        target &&
-        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')
-      if (!sedangMengetikJawaban) {
-        e.preventDefault()
-      }
-    }
-
-    document.addEventListener('visibilitychange', handleVisibilityChange)
-    window.addEventListener('blur', handleWindowBlur)
-    document.addEventListener('fullscreenchange', handleFullscreenChange)
-    document.addEventListener('webkitfullscreenchange', handleFullscreenChange)
-    document.addEventListener('pointerdown', handleInteraksiLayarPenuh)
-    document.addEventListener('contextmenu', handleContextMenu)
-    document.addEventListener('copy', handleCopyOrCut)
-    document.addEventListener('cut', handleCopyOrCut)
-
+    // Simpan saat ada perubahan, saat halaman ditutup, dan saat browser disembunyikan.
+    simpanSesiLokal()
+    window.addEventListener('pagehide', simpanSesiLokal)
+    window.addEventListener('beforeunload', simpanSesiLokal)
     return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange)
-      window.removeEventListener('blur', handleWindowBlur)
-      document.removeEventListener('fullscreenchange', handleFullscreenChange)
-      document.removeEventListener('webkitfullscreenchange', handleFullscreenChange)
-      document.removeEventListener('pointerdown', handleInteraksiLayarPenuh)
-      document.removeEventListener('contextmenu', handleContextMenu)
-      document.removeEventListener('copy', handleCopyOrCut)
-      document.removeEventListener('cut', handleCopyOrCut)
+      window.removeEventListener('pagehide', simpanSesiLokal)
+      window.removeEventListener('beforeunload', simpanSesiLokal)
     }
-  }, [halaman, masukLayarPenuh])
+  }, [halaman, mapel, username, namaLembaga, bankSoalAktif, nomorAktif, jawaban, ragu, sisaWaktu])
 
   useEffect(() => {
     if (halaman === 'ujian') {
@@ -2550,8 +2465,6 @@ function App() {
     setJawaban({})
     setRagu([])
     setSisaWaktu(75 * 60)
-    setJumlahPelanggaran(0)
-    setModalPeringatanPelanggaran(null)
     setLihatDaftar(false)
     setLihatInfo(false)
     setUkuranFont(16)
@@ -2600,7 +2513,6 @@ function App() {
       skor: nilaiSkala100,
       jawaban: jawaban,
       waktuKirim: new Date().toISOString(),
-      jumlahPelanggaran
     }
 
     simpanRekamanSelesai({
@@ -2630,8 +2542,6 @@ function App() {
       const antreanLama = bacaAntreanNilai()
       simpanAntreanNilai([...antreanLama, payload])
     }
-
-    setModalPeringatanPelanggaran(null)
     setPesanSudahSelesai('')
     setSedangMengirim(false)
     setHalaman('reviu')
@@ -2830,8 +2740,6 @@ function App() {
     setRagu([])
     setNomorAktif(1)
     setSisaWaktu(75 * 60)
-    setJumlahPelanggaran(0)
-    setModalPeringatanPelanggaran(null)
     setLihatDaftar(false)
     setLihatInfo(false)
     setHalaman('ujian')
@@ -3374,8 +3282,8 @@ function App() {
               <div>{infoJadwalAktif.labelTanggal}</div>
             </div>
             <div className="tes-group">
-              <label>Mode Pengawasan</label>
-              <div>Anti-Nyontek Aktif (Maks. {BATAS_PELANGGARAN_ANTI_CONTEK}x pindah/keluar layar)</div>
+              <label>Mode Tampilan</label>
+              <div>Layar Penuh</div>
             </div>
             <div className="tes-group">
               <label>Waktu Tes</label>
@@ -3420,21 +3328,7 @@ function App() {
             textAlign: 'left'
           }}>
             <h3 style={{ margin: '0 0 16px 0', fontSize: '20px', color: '#1e293b' }}>Konfirmasi Tes</h3>
-            {modalPeringatanPelanggaran && (
-              <div style={{
-                background: '#fef2f2',
-                border: '1px solid #fecaca',
-                color: '#b91c1c',
-                borderRadius: '8px',
-                padding: '10px 12px',
-                fontSize: '13px',
-                fontWeight: 600,
-                marginBottom: '14px',
-                lineHeight: 1.5
-              }}>
-                {modalPeringatanPelanggaran}
-              </div>
-            )}
+
             <p style={{ fontSize: '14px', color: '#475569', lineHeight: 1.6, marginBottom: '24px' }}>
               Terimakasih telah berpartisipasi dalam tes ini. Silahkan tekan tombol <span style={{ background: '#dc2626', color: '#fff', padding: '2px 6px', borderRadius: '4px', fontWeight: 'bold' }}>SELESAI TES</span> untuk mengakhiri tes (setelah selesai, mapel ini tidak dapat dikerjakan ulang). Atau tekan tombol <span style={{ background: '#059669', color: '#fff', padding: '2px 6px', borderRadius: '4px', fontWeight: 'bold' }}>KEMBALI</span> untuk kembali ke halaman tes.
             </p>
@@ -3457,19 +3351,18 @@ function App() {
               </button>
               <button
                 type="button"
-                disabled={sedangMengirim || jumlahPelanggaran >= BATAS_PELANGGARAN_ANTI_CONTEK}
+                disabled={sedangMengirim}
                 onClick={() => {
-                  setModalPeringatanPelanggaran(null)
                   setHalaman('ujian')
                 }}
                 style={{
-                  background: jumlahPelanggaran >= BATAS_PELANGGARAN_ANTI_CONTEK ? '#94a3b8' : '#059669',
+                  background: sedangMengirim ? '#94a3b8' : '#059669',
                   color: '#ffffff',
                   border: 'none',
                   padding: '10px 20px',
                   borderRadius: '8px',
                   fontWeight: 600,
-                  cursor: sedangMengirim || jumlahPelanggaran >= BATAS_PELANGGARAN_ANTI_CONTEK ? 'not-allowed' : 'pointer'
+                  cursor: sedangMengirim ? 'not-allowed' : 'pointer'
                 }}
               >
                 KEMBALI
@@ -3631,7 +3524,7 @@ function App() {
                 <div>
                   <strong style={{ display: 'block', fontSize: '16px', color: '#1e293b' }}>Total Soal</strong>
                   <span style={{ fontSize: '13px', color: '#64748b' }}>
-                    {jumlahSoalReviu} Pertanyaan — Jawaban Anda telah tersimpan (Pelanggaran layar: {jumlahPelanggaran}x)
+                    {jumlahSoalReviu} Pertanyaan — Jawaban Anda telah tersimpan
                   </span>
                 </div>
               </div>
@@ -3707,59 +3600,6 @@ function App() {
     <div className="login-page" style={{ userSelect: 'none' }}>
       <Header peserta />
 
-      {modalPeringatanPelanggaran && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(15, 23, 42, 0.65)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 1000,
-            padding: '16px'
-          }}
-        >
-          <div
-            style={{
-              background: '#ffffff',
-              borderRadius: '14px',
-              padding: '24px',
-              maxWidth: '440px',
-              width: '100%',
-              boxShadow: '0 20px 30px rgba(0,0,0,0.25)',
-              textAlign: 'left',
-              borderTop: '5px solid #dc2626'
-            }}
-          >
-            <h3 style={{ margin: '0 0 10px 0', color: '#b91c1c', fontSize: '18px' }}>
-              ⚠️ Peringatan Anti-Nyontek
-            </h3>
-            <p style={{ margin: '0 0 18px 0', color: '#334155', fontSize: '14px', lineHeight: 1.6 }}>
-              {modalPeringatanPelanggaran}
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setModalPeringatanPelanggaran(null)
-                masukLayarPenuh()
-              }}
-              style={{
-                background: '#1d4ed8',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: '8px',
-                padding: '10px 18px',
-                fontWeight: 600,
-                cursor: 'pointer'
-              }}
-            >
-              Saya Mengerti & Lanjutkan Ujian
-            </button>
-          </div>
-        </div>
-      )}
-
       <main className="lembar-ujian">
         <div className="ujian-top">
           <div className="judul-soal-area">
@@ -3779,21 +3619,6 @@ function App() {
             <button type="button" onClick={masukLayarPenuh}>
               {isFullscreenAktif ? '✓ Layar Penuh' : '⛶ Layar Penuh'}
             </button>
-
-            <span
-              title="Jumlah terdeteksi pindah tab / keluar layar"
-              style={{
-                background: jumlahPelanggaran > 0 ? '#fef2f2' : '#f1f5f9',
-                color: jumlahPelanggaran > 0 ? '#b91c1c' : '#334155',
-                border: `1px solid ${jumlahPelanggaran > 0 ? '#fca5a5' : '#cbd5e1'}`,
-                padding: '4px 10px',
-                borderRadius: '6px',
-                fontSize: '12.5px',
-                fontWeight: 600
-              }}
-            >
-              🛡️ Pelanggaran: {jumlahPelanggaran}/{BATAS_PELANGGARAN_ANTI_CONTEK}
-            </span>
 
             <span className={sisaWaktu < 300 ? 'timer-warning' : ''}>
               Sisa Waktu : <strong>{formatWaktu(sisaWaktu)}</strong>
